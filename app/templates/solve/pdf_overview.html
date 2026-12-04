@@ -2,27 +2,32 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
-<title>{{ title }}</title>
+<title>{{ doc_title or title }}</title>
+{% if print_fallback %}<style>{{ pdf_css|safe }}</style>{% endif %}
 <style>{{ subject_styles }}</style>
-<style>@page { size: A3 landscape; }</style>
 </head>
 <body>
-<h1>{{ title }}</h1>
+{% include "solve/_pdf_fallback.html" %}
+{# A4 landscape: 35 period columns do not fit one sheet, so the week is split
+   (Monday–Wednesday, Thursday–Friday); the header row repeats on every page. #}
+{% for chunk in days|list|batch(3) %}
+<section class="overview-part">
+<h1>{{ title }}: {{ day_names[chunk[0]] }}–{{ day_names[chunk[-1]] }}</h1>
 <table class="overview">
   <thead>
     <tr>
       <th rowspan="2">Клас</th>
-      {% for d in days %}<th colspan="{{ periods|length }}">{{ day_names[d] }}</th>{% endfor %}
+      {% for d in chunk %}<th colspan="{{ periods|length }}">{{ day_names[d] }}</th>{% endfor %}
     </tr>
     <tr>
-      {% for d in days %}{% for p in periods %}<th>{{ p.number }}</th>{% endfor %}{% endfor %}
+      {% for d in chunk %}{% for p in periods %}<th>{{ p.number }}</th>{% endfor %}{% endfor %}
     </tr>
   </thead>
   <tbody>
     {% for c, cells in rows %}
       <tr>
         <th>{{ c.name }}</th>
-        {% for d in days %}{% for p in periods %}
+        {% for d in chunk %}{% for p in periods %}
           <td>
             {% for l in cells.get((d, p.number), []) %}
               <div class="subject-{{ l.subject_id }}" title="{{ l.subject_full }}">
@@ -35,5 +40,7 @@
     {% endfor %}
   </tbody>
 </table>
+</section>
+{% endfor %}
 </body>
 </html>

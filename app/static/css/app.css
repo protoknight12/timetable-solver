@@ -46,8 +46,86 @@
 
 @media print {
   @page {
-    size: landscape;
+    size: A4 landscape;
     margin: 1cm;
+  }
+
+  /* Use the whole sheet: no centred container, no page padding. */
+  main.container,
+  .container {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  main {
+    font-size: 9pt;
+  }
+
+  .print-title {
+    font-size: 15pt;
+    margin: 0 0 0.3cm;
+  }
+
+  /* One class/teacher/room fits one A4 page: compact cells, never split a period row. */
+  .timetable-grid {
+    table-layout: fixed;
+    width: 100%;
+    margin-bottom: 0;
+  }
+
+  .timetable-grid > :not(caption) > * > * {
+    padding: 2pt 3pt;
+  }
+
+  .timetable-grid th:first-child {
+    width: 2cm;
+  }
+
+  .timetable-lesson {
+    padding: 1pt 3pt;
+    line-height: 1.2;
+    break-inside: avoid;
+  }
+
+  .timetable-lesson-meta {
+    font-size: 7.5pt;
+  }
+
+  /* The overview prints in parts of up to 3 days, each on its own A4 page. */
+  .overview-print-part + .overview-print-part {
+    break-before: page;
+  }
+
+  .overview-grid {
+    table-layout: fixed;
+    width: 100%;
+    font-size: 6.5pt;
+  }
+
+  .overview-grid > :not(caption) > * > * {
+    padding: 1pt;
+  }
+
+  .overview-grid td {
+    min-width: 0;
+  }
+
+  .overview-grid td > div {
+    padding: 1pt !important;
+  }
+
+  .overview-grid th:first-child {
+    position: static;
+    width: 0.9cm;
+  }
+
+  /* Status badges are for the screen; the A/B week badge (text-bg-info) stays. */
+  .badge.text-bg-success,
+  .badge.text-bg-warning,
+  .badge.text-bg-secondary,
+  #moved-count,
+  #draft-banner {
+    display: none !important;
   }
 
   html[data-bs-theme] {

@@ -56,6 +56,16 @@ A7b. Room fit (BE-20). A row whose part has a subject with ``requires_computers`
     own. If one of these counts is unknown the part's count is unknown and the
     seats rule is skipped (unknown means no limit). Only rows that need a room
     are looked at.
+A7c. ``allowed_rooms`` (contract 5): a row matches when every id given matches its
+    part (teacher among the part's teachers, the subject, the class through any
+    of the part's groups). Only rows with a room are judged, since the rule never
+    makes a part need a room; a row in a room not listed breaks it, once per row.
+A7d. ``day_ends_by_period``: every row whose part has a group of a class in scope
+    breaks it once per covered period after ``last_period`` on a listed day (no
+    week split, like ``class_unavailable_slots``).
+A7e. ``teacher_max_days``: the days with any taught period, per week of A/B
+    courses; one violation per teacher when either week has more than
+    ``max_days``.
 A8. Soft violations carry no weight; look it up through ``constraint_id``.
 """
 
@@ -319,6 +329,9 @@ def check(inp: SolverInput, result: SolveResult) -> list[Violation]:
             "subject_unavailable_slots",
             "teacher_max_gaps",
             "teacher_min_lessons_per_day",
+            "allowed_rooms",
+            "day_ends_by_period",
+            "teacher_max_days",
         }:
             add("unknown_constraint_type", "unknown_constraint_type", (), True, con.id)
             continue
@@ -408,6 +421,54 @@ def check(inp: SolverInput, result: SolveResult) -> list[Violation]:
                             "room_type_not_met",
                             [("course", course.id), ("part", part.id)],
                         )
+        elif con.type == "allowed_rooms":
+            class_of = {g.id: g.class_id for g in inp.groups}
+            allowed = set(params.room_ids)
+            for lesson, course, part in rows:
+                if lesson.room_id is None or lesson.room_id in allowed:
+                    continue
+                if params.teacher_id is not None and (
+                    params.teacher_id not in part.teacher_ids
+                ):
+                    continue
+                if params.subject_id is not None and (
+                    params.subject_id != part.subject_id
+                ):
+                    continue
+                if params.class_id is not None and params.class_id not in {
+                    class_of.get(g) for g in part.group_ids
+                }:
+                    continue
+                viol(
+                    "room_not_allowed",
+                    [("course", course.id), ("part", part.id)]
+                    + [("room", lesson.room_id), ("day", lesson.day)],
+                )
+        elif con.type == "day_ends_by_period":
+            members = {
+                g.id
+                for g in inp.groups
+                if g.class_id in set(scoped_classes(params.scope))
+            }
+            for lesson, course, part in rows:
+                if not members & set(part.group_ids):
+                    continue
+                for day, period in _slots(lesson):
+                    if day in params.days and period > params.last_period:
+                        viol(
+                            "lesson_after_last_period",
+                            [("course", course.id), ("part", part.id)]
+                            + [("day", day), ("period", period)],
+                        )
+        elif con.type == "teacher_max_days":
+            days_of = {"A": set(), "B": set()}
+            for lesson, course, part in rows:
+                if params.teacher_id in part.teacher_ids:
+                    for w in ("A", "B"):
+                        if _runs_in(course, w):
+                            days_of[w].add(lesson.day)
+            if any(len(d) > params.max_days for d in days_of.values()):
+                viol("teacher_too_many_days", [("teacher", params.teacher_id)])
         elif con.type == "max_lessons_per_day":
             for class_id in scoped_classes(params.scope):
                 bad = {d for d, busy in class_days(class_id) if len(busy) > params.max}

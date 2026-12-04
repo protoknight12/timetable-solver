@@ -32,9 +32,16 @@ The model (TECH_STACK.md section 5):
   ``max_lessons_per_day``, ``max_same_subject_per_day``,
   ``teacher_max_lessons_per_day``, ``day_starts_first_period``,
   ``teacher_max_gaps``, ``teacher_min_lessons_per_day``) are evaluated
-  per week and must hold in both weeks. ``fixed_slot``,
-  ``periods_reserved_for_subjects``, ``class_unavailable_slots`` and
-  ``subject_unavailable_slots`` are per slot and need no week split.
+  per week and must hold in both weeks, and so does ``teacher_max_days`` (days
+  counted per week). ``fixed_slot``, ``periods_reserved_for_subjects``,
+  ``class_unavailable_slots``, ``subject_unavailable_slots``,
+  ``day_ends_by_period`` and ``allowed_rooms`` are per slot or per lesson and
+  need no week split.
+
+``allowed_rooms`` (contract 5): a lesson matches when every id given (teacher,
+class, subject) matches its part; a class matches through any of the part's
+groups. ASSUMPTION: only parts that need a room are affected; the rule never
+makes a part need a room (unlike a hard ``room_type_required``).
 
 Room fit (BE-20, again implemented separately by the solver and the checker).
 A part that needs a room may only use a room that:
@@ -63,7 +70,9 @@ from dataclasses import asdict, dataclass
 from itertools import combinations
 from typing import Any
 
-CONTRACT_VERSION = 4  # 2: StudentGroup.split; 3: Course.week; 4: computers, seats
+# 2: StudentGroup.split; 3: Course.week; 4: computers, seats;
+# 5: constraint types allowed_rooms, day_ends_by_period, teacher_max_days
+CONTRACT_VERSION = 5
 # Version 2 input has no ``week`` and still parses (every course runs every week).
 MIN_CONTRACT_VERSION = 2
 WEEKS = ("A", "B")
@@ -87,6 +96,9 @@ CONSTRAINT_TYPES = (
     "subject_unavailable_slots",
     "teacher_max_gaps",
     "teacher_min_lessons_per_day",
+    "allowed_rooms",  # contract 5 (04.12.2026)
+    "day_ends_by_period",
+    "teacher_max_days",
 )
 
 
@@ -841,6 +853,17 @@ def _check_constraint(
                     f"{path}.params.slots[{si}]",
                     "slot is outside the school week",
                 )
+
+    if isinstance(p.get("room_ids"), list):
+        bad = [x for x in p["room_ids"] if x not in {r.id for r in inp.rooms}]
+        if bad:
+            add("unknown_reference", f"{path}.params.room_ids", f"no rooms {bad}")
+    if "last_period" in p and p["last_period"] not in periods:
+        add(
+            "out_of_range",
+            f"{path}.params.last_period",
+            f"period {p['last_period']!r} is not in the school day",
+        )
 
     if isinstance(p.get("subject_ids"), list):
         bad = [x for x in p["subject_ids"] if x not in subject_ids]

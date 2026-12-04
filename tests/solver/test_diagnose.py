@@ -210,3 +210,32 @@ def test_weeks_are_counted_separately():
     assert found.load == 3 and found.capacity == 2
     assert cp_sat_status(weekly(None, None, "A")) == "INFEASIBLE"
     assert cp_sat_status(weekly(None, "A", "B")) in SOLVED
+
+
+def test_day_ends_by_period_and_teacher_max_days_count_as_rest():
+    # one class, three lessons, one day of three periods; the day ends after period 1
+    inp = build(
+        make([1], [1, 2, 3], [([1], [1], [t]) for t in (1, 2, 3)], classes=1),
+        hard(1, "day_ends_by_period", scope="all", days=[1], last_period=1),
+    )
+    (found,) = find_overloads(inp)
+    assert (found.kind, found.load, found.capacity, found.constraint_ids) == (
+        "class",
+        3,
+        1,
+        (1,),
+    )
+    assert cp_sat_status(inp) == "INFEASIBLE"
+    # one teacher, three lessons on three one-period days, at most two days
+    inp = build(
+        one_teacher(3, days=(1, 2, 3), periods=(1,)),
+        hard(2, "teacher_max_days", teacher_id=1, max_days=2),
+    )
+    (found,) = find_overloads(inp)
+    assert (found.kind, found.load, found.capacity, found.constraint_ids) == (
+        "teacher",
+        3,
+        2,
+        (2,),
+    )
+    assert cp_sat_status(inp) == "INFEASIBLE"

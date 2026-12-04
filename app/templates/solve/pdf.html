@@ -2,10 +2,12 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
-<title>{{ title }}</title>
+<title>{{ doc_title or title }}</title>
+{% if print_fallback %}<style>{{ pdf_css|safe }}</style>{% endif %}
 <style>{{ subject_styles }}</style>
 </head>
 <body>
+{% include "solve/_pdf_fallback.html" %}
 <h1>{{ title }}</h1>
 <table>
   <thead>

@@ -31,7 +31,7 @@ from sqlalchemy import select
 from app import llm
 from app.auth import admin_required, limiter
 from app.constraint_forms import DAY_NAMES, FORMS, TARGETS, _course_name
-from app.models import Constraint, Course, SchoolClass, Subject, Teacher, db
+from app.models import Constraint, Course, Room, SchoolClass, Subject, Teacher, db
 from app.room_types import room_type_label
 from app.solver_input import build_solver_input
 
@@ -54,6 +54,7 @@ def _names() -> dict[str, dict[int, str]]:
         "subject": of(Subject),
         "class": of(SchoolClass),
         "course": of(Course, _course_name),
+        "room": of(Room),
     }
 
 
@@ -133,6 +134,28 @@ def describe(c: Constraint, names: dict[str, dict[int, str]]) -> str:
                 periods = ", ".join(f"{n}." for n in p["periods"])
                 subjects = ", ".join(name("subject", i) for i in p["subject_ids"])
                 return f"{periods} час: само {subjects}"
+            case "allowed_rooms":
+                who = [
+                    f"{label} {name(kind, p[key])}".strip()
+                    for key, kind, label in (
+                        ("teacher_id", "teacher", ""),
+                        ("class_id", "class", "Клас"),
+                        ("subject_id", "subject", "Предмет"),
+                    )
+                    if key in p
+                ]
+                rooms = ", ".join(name("room", r) for r in p["room_ids"])
+                return f"{', '.join(who)}: само в {rooms}"
+            case "day_ends_by_period":
+                days = ", ".join(day(d) for d in p["days"])
+                return (
+                    f"{scope(p['scope'])}: в {days} последен час е {p['last_period']}."
+                )
+            case "teacher_max_days":
+                return (
+                    f"{name('teacher', p['teacher_id'])}: "
+                    f"най-много {p['max_days']} работни дни в седмицата"
+                )
             case "fixed_slot":
                 blocks = ", ".join(
                     f"{day(b['day'])}, от {b['start_period']}. час" for b in p["blocks"]

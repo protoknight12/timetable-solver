@@ -191,6 +191,7 @@ def test_school_context_has_period_times_short_names_and_courses(admin):
     assert "БЕЛ" in text  # subject short name
     assert teacher_by("Иванов").name in text
     assert "Courses for fixed_slot" in text
+    assert "Rooms for allowed_rooms" in text
     assert "1=понеделник" in text and "5=петък" in text
 
 
@@ -261,6 +262,48 @@ def test_class_the_text_does_not_name_is_rejected(admin, monkeypatch):
     (c,) = saved()
     assert c.params == {"scope": {"class_id": cls[0].id}}
     assert "Класът не е назован" in body
+
+
+def test_classes_of_a_named_grade_range_are_accepted(admin, monkeypatch):
+    cls = db.session.scalars(select(m.SchoolClass).order_by(m.SchoolClass.id)).all()
+    text = "Класовете от 8 до 12 в петък имат до 4-ти час"
+
+    def friday_last(c):
+        return {
+            "type": "class_unavailable_slots",
+            "hard": True,
+            "params": {"class_id": c.id, "slots": [{"day": 5, "period": 5}]},
+        }
+
+    calls = fake(
+        monkeypatch,
+        {
+            "constraints": [proposal(friday_last(c), text) for c in cls],
+            "not_understood": [],
+        },
+    )
+    post(admin, text)
+    assert sorted(c.params["class_id"] for c in saved()) == sorted(c.id for c in cls)
+    hints = calls[0]["messages"][0]["content"][1]["text"]
+    assert "випуск 8 = класове" in hints and "без часове в 5" in hints
+
+
+def test_the_same_rejection_is_shown_once_with_a_count(admin, monkeypatch):
+    cls = db.session.scalars(select(m.SchoolClass).order_by(m.SchoolClass.id)).all()
+    gaps = [
+        {"type": "no_gaps", "hard": True, "params": {"scope": {"class_id": c.id}}}
+        for c in cls
+    ]
+    fake(
+        monkeypatch,
+        {
+            "constraints": [proposal(g, "без прозорци") for g in gaps],
+            "not_understood": [],
+        },
+    )
+    body = post(admin, "без прозорци").get_data(as_text=True)
+    assert body.count("Класът не е назован") == 1
+    assert f"({len(cls)} пъти)" in body
 
 
 def test_duplicate_proposals_are_saved_once(admin, monkeypatch):

@@ -28,7 +28,7 @@ from app.forms import (
     BgSelectMultipleField,
     DataForm,
 )
-from app.models import Course, Period, SchoolClass, Subject, Teacher, db
+from app.models import Course, Period, Room, SchoolClass, Subject, Teacher, db
 from app.room_types import room_type_choices
 from app.solver_input import build_solver_input
 from schema.constraints import parse_constraint
@@ -475,6 +475,102 @@ class FixedSlotForm(ConstraintForm):
         }
 
 
+class AllowedRoomsForm(ConstraintForm):
+    kind, label = "allowed_rooms", "Разрешени стаи"
+    teacher = BgSelectField("Учител (по избор)", coerce=int, choices=[], default=0)
+    class_id = BgSelectField("Клас (по избор)", coerce=int, choices=[], default=0)
+    subject_id = BgSelectField("Предмет (по избор)", coerce=int, choices=[], default=0)
+    room_ids = BgSelectMultipleField(
+        "Единствените стаи за тези часове",
+        coerce=int,
+        choices=[],
+        validators=[DataRequired("Изберете поне една стая.")],
+        message="Изберете стаи от списъка.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        blank = [(0, "—")]
+        self.teacher.choices = blank + _choices(
+            Teacher, lambda t: t.name, Teacher.name, Teacher.id
+        )
+        self.class_id.choices = blank + _choices(
+            SchoolClass, lambda c: f"Клас {c.name}", SchoolClass.grade, SchoolClass.name
+        )
+        self.subject_id.choices = blank + _choices(
+            Subject, lambda s: s.name, Subject.name, Subject.id
+        )
+        self.room_ids.choices = _choices(Room, lambda r: r.name, Room.name, Room.id)
+
+    def _check_whole(self) -> bool:
+        # A clearer message than the schema's generic one for the missing target.
+        if not (self.teacher.data or self.class_id.data or self.subject_id.data):
+            self.problem = "Изберете учител, клас или предмет (поне едно от трите)."
+            return False
+        return super()._check_whole()
+
+    def params(self):
+        out = {"room_ids": sorted(self.room_ids.data or [])}
+        for key, field in (
+            ("teacher_id", self.teacher),
+            ("class_id", self.class_id),
+            ("subject_id", self.subject_id),
+        ):
+            if field.data:
+                out[key] = field.data
+        return out
+
+
+class DayEndsByPeriodForm(ConstraintForm):
+    kind, label = "day_ends_by_period", "Последен час за деня"
+    scope = _scope_field()
+    days = BgSelectMultipleField(
+        "Дни",
+        coerce=int,
+        choices=[],
+        validators=[DataRequired("Изберете поне един ден.")],
+        message="Изберете дни от списъка.",
+    )
+    last_period = BgSelectField(
+        "Последен час (след него няма занятия)",
+        coerce=int,
+        choices=[],
+        message="Изберете час.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.scope.choices = _scope_choices(with_all=True)
+        school_days = current_app.config["SCHOOL_DAYS"]
+        self.days.choices = [(d, DAY_NAMES[d]) for d in range(1, school_days + 1)]
+        self.last_period.choices = [
+            (p.number, f"{p.number}. час")
+            for p in db.session.scalars(select(Period).order_by(Period.number))
+        ]
+
+    def params(self):
+        return {
+            "scope": _scope(self.scope.data),
+            "days": sorted(self.days.data),
+            "last_period": self.last_period.data,
+        }
+
+
+class TeacherMaxDaysForm(ConstraintForm):
+    kind, label = "teacher_max_days", "Учител: най-много работни дни"
+    teacher = _teacher_field()
+    max_days = BgIntegerField("Най-много дни в седмицата", validators=_MAX_RULE)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.teacher.choices = _choices(
+            Teacher, lambda t: t.name, Teacher.name, Teacher.id
+        )
+
+    def params(self):
+        return {"teacher_id": self.teacher.data, "max_days": self.max_days.data}
+
+
 @dataclasses.dataclass(frozen=True)
 class Target:
     """The form field that names what a constraint applies to (FE-20 multi-picker)."""
@@ -488,8 +584,9 @@ _TEACHERS = ("teacher", "Учители", "Изберете поне един у
 _CLASSES = ("class_id", "Класове", "Изберете поне един клас.")
 _SCOPES = ("scope", "Класове и групи класове", "Изберете поне един обхват.")
 
-# Types not listed (periods_reserved_for_subjects is global; room_type_required has
-# two alternative targets) get no picker and create exactly one constraint.
+# Types not listed (periods_reserved_for_subjects is global; room_type_required and
+# allowed_rooms have several optional targets) get no picker and create exactly one
+# constraint.
 TARGETS = {
     kind: Target(*t)
     for kind, t in {
@@ -498,6 +595,7 @@ TARGETS = {
         "teacher_max_lessons_per_day": _TEACHERS,
         "teacher_max_gaps": _TEACHERS,
         "teacher_min_lessons_per_day": _TEACHERS,
+        "teacher_max_days": _TEACHERS,
         "class_unavailable_slots": _CLASSES,
         "subject_unavailable_slots": (
             "subject_id",
@@ -508,6 +606,7 @@ TARGETS = {
         "max_same_subject_per_day": _SCOPES,
         "no_gaps": _SCOPES,
         "day_starts_first_period": _SCOPES,
+        "day_ends_by_period": _SCOPES,
         "fixed_slot": (
             "course_id",
             "Учебни планове",
@@ -534,5 +633,8 @@ FORMS = {
         SubjectUnavailableSlotsForm,
         TeacherMaxGapsForm,
         TeacherMinLessonsPerDayForm,
+        AllowedRoomsForm,
+        DayEndsByPeriodForm,
+        TeacherMaxDaysForm,
     )
 }

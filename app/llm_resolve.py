@@ -157,6 +157,11 @@ _ORDINALS = {
 _ROMAN = {"vii": 7, "viii": 8, "ix": 9, "x": 10, "xi": 11, "xii": 12}
 _ORD = "|".join(sorted(_ORDINALS, key=len, reverse=True))
 _CLASS_NAME = re.compile(r"^\s*(\d{1,2})\s*[-–]?\s*([а-я])")
+# One grade in a range: "8", "8-ми", "12-ти", "осми", "дванайсети".
+_GRADE_WORD = rf"(?:\d{{1,2}}(?:-?(?:ти|ви|ри|ми|и))?|(?:{_ORD})\w*)"
+_GRADE_RANGE = (
+    rf"(?:от\s+)?(?P<a>{_GRADE_WORD})\s*(?:-|–|—|до)\s*(?P<b>{_GRADE_WORD})(?!\s*час)"
+)
 
 
 def class_key(name: str) -> tuple[int, str] | None:
@@ -165,11 +170,20 @@ def class_key(name: str) -> tuple[int, str] | None:
     return (int(m.group(1)), m.group(2)) if m else None
 
 
+def _grade_number(word: str) -> int | None:
+    m = re.match(r"\d{1,2}", word)
+    if m:
+        return int(m.group(0))
+    return next((g for stem, g in _ORDINALS.items() if word.startswith(stem)), None)
+
+
 def find_classes(text: str, classes: list[dict]) -> tuple[list[int], list[int]]:
     """Return (class ids, grades) mentioned in ``text``.
 
-    Accepts "11а", "11 А", "11-а", "единайсети а", "единадесетите класове".
-    A digit + letter only counts when such a class exists ("2 и" is not a class).
+    Accepts "11а", "11 А", "11-а", "единайсети а", "единадесетите класове", and grade
+    ranges next to the word "клас": "класовете от 8 до 12", "8-12 клас", "от осми до
+    дванайсети клас". A digit + letter only counts when such a class exists ("2 и" is
+    not a class); a range followed by "час" is periods, not grades.
     """
     t = norm(text)
     by_key = {class_key(c["name"]): c["id"] for c in classes if class_key(c["name"])}
@@ -198,7 +212,13 @@ def find_classes(text: str, classes: list[dict]) -> tuple[list[int], list[int]]:
         grades.append(int(m.group(1)))
     for m in re.finditer(rf"\b({_ORD})\w*\s+клас", t):
         grades.append(_ORDINALS[m.group(1)])
-    grades = [g for g in dict.fromkeys(grades) if g in grades_present]
+    # Grade ranges: "класовете от 8 до 12", "класове 8-12", "от 8-ми до 12-ти клас".
+    for pattern in (rf"клас\w*\s+{_GRADE_RANGE}", rf"(?<![\w-]){_GRADE_RANGE}\s+клас"):
+        for m in re.finditer(pattern, t):
+            a, b = _grade_number(m.group("a")), _grade_number(m.group("b"))
+            if a and b and a < b:
+                grades += range(a, b + 1)
+    grades = sorted({g for g in grades if g in grades_present})
     return ids, grades
 
 
@@ -339,7 +359,24 @@ def period_hints(text: str, periods: list[dict]) -> list[str]:
         if n:
             out.append(f"„{m.group(0)}“ = часове {_range(list(range(1, n + 1)))}")
     for m in re.finditer(
-        r"\b(първия|първият|втория|вторият|третия|третият|четвъртия|четвъртият|петия|петият|шестия|шестият)\s+час",
+        r"\b(до|след)\s+(?:(\d{1,2})(?:-?(?:ти|ви|ри|ми|ия|ият|и))?|("
+        + "|".join(_NTH)
+        + r"))\s+час\b",
+        t,
+    ):
+        n = int(m.group(2)) if m.group(2) else _NTH[m.group(3)]
+        if not any(p["number"] == n for p in periods):
+            continue
+        later = [p["number"] for p in periods if p["number"] > n]
+        if m.group(1) == "до":
+            # "до 6-ти час" = the 6th is the last period, so 7, 8... are free.
+            free = f"без часове в {_range(later)}" if later else "няма по-късни часове"
+            out.append(f"„{m.group(0)}“ = последен час {n}; {free}")
+        elif later:
+            out.append(f"„{m.group(0)}“ = часове {_range(later)}")
+    for m in re.finditer(
+        # "до шестия час" already has its hint above
+        r"(?<!до )(?<!след )\b(първия|първият|втория|вторият|третия|третият|четвъртия|четвъртият|петия|петият|шестия|шестият)\s+час",
         t,
     ):
         out.append(f"„{m.group(0)}“ = час {_NTH[m.group(1)]}")
@@ -396,6 +433,8 @@ class Resolved:
     teachers: list[Mention] = field(default_factory=list)
     classes: list[int] = field(default_factory=list)
     grades: list[int] = field(default_factory=list)
+    # every class in a named grade: the text names them too ("класовете от 8 до 12")
+    grade_classes: list[int] = field(default_factory=list)
     subjects: list[Mention] = field(default_factory=list)
     hints: list[str] = field(default_factory=list)
 
@@ -416,7 +455,15 @@ def resolve(text: str, school: dict) -> Resolved:
     for cid in r.classes:
         r.hints.append(f"клас = {cid} {cls[cid]['name']}")
     for g in r.grades:
-        r.hints.append(f"випуск {g} (scope grade {g})")
+        in_grade = [
+            c for c in school["classes"] if (class_key(c["name"]) or (0,))[0] == g
+        ]
+        r.grade_classes += [c["id"] for c in in_grade]
+        names = ", ".join(f"{c['id']} {c['name']}" for c in in_grade)
+        r.hints.append(
+            f"випуск {g} = класове {names} (scope grade {g}; за тип само с class_id:"
+            " по едно ограничение за всеки от тези класове)"
+        )
     for m in r.subjects:
         names = ", ".join(f"{i} {sub[i]['name']}" for i in m.ids)
         tag = "" if len(m.ids) == 1 else " (НЕЯСНО: няколко съвпадения)"

@@ -60,6 +60,17 @@ def test_every_type_can_be_added_by_hand(admin):
         "subject_unavailable_slots": {"subject_id": subject.id, "slots": "1:1"},
         "teacher_max_gaps": {"teacher": teacher.id, "max": "0"},
         "teacher_min_lessons_per_day": {"teacher": teacher.id, "min": "2"},
+        "allowed_rooms": {
+            "class_id": school_class.id,
+            "subject_id": subject.id,
+            "room_ids": [_first(m.Room).id],
+        },
+        "day_ends_by_period": {
+            "scope": "all",
+            "days": ["5"],
+            "last_period": db.session.scalars(select(m.Period.number)).first(),
+        },
+        "teacher_max_days": {"teacher": teacher.id, "max_days": "3"},
         "fixed_slot": {
             "course_id": course.id,
             "blocks": ", ".join(f"{i}:1" for i, _ in enumerate(course.block_sizes, 1)),
@@ -95,6 +106,30 @@ def test_invalid_input_is_refused(admin):
     assert "не съответства на данните" in r.get_data(as_text=True)
     assert db.session.scalars(select(m.Constraint)).all() == []
     assert admin.get("/constraints/new/nope").status_code == 404
+
+
+def test_allowed_rooms_needs_a_teacher_class_or_subject(admin):
+    r = admin.post(
+        "/constraints/new/allowed_rooms",
+        data={"room_ids": [_first(m.Room).id], "hard": "y"},
+    )
+    assert "Изберете учител, клас или предмет" in r.get_data(as_text=True)
+    assert db.session.scalars(select(m.Constraint)).all() == []
+
+
+def test_new_types_read_well_in_the_list(admin):
+    teacher, room = _first(m.Teacher), _first(m.Room)
+    for type_, params in (
+        ("allowed_rooms", {"teacher_id": teacher.id, "room_ids": [room.id]}),
+        ("day_ends_by_period", {"scope": "all", "days": [5], "last_period": 6}),
+        ("teacher_max_days", {"teacher_id": teacher.id, "max_days": 3}),
+    ):
+        db.session.add(m.Constraint(type=type_, params=params, hard=True))
+    db.session.commit()
+    html = admin.get("/constraints/").get_data(as_text=True)
+    assert f"{teacher.name}: само в {room.name}" in html
+    assert "Всички класове: в петък последен час е 6." in html
+    assert f"{teacher.name}: най-много 3 работни дни в седмицата" in html
 
 
 def test_soft_constraint_keeps_its_weight(admin):

@@ -33,6 +33,11 @@ th {
   background: #eee;
 }
 
+/* the period column only holds "1 / 07:30–08:15" */
+table:not(.overview) tr > :first-child {
+  width: 2cm;
+}
+
 th small {
   font-weight: normal;
 }
@@ -47,9 +52,18 @@ tr {
   break-inside: avoid;
 }
 
-/* FE-19: 35 narrow columns; never break a word mid-word, wrap the teacher line at spaces only. */
+/* FE-19: the overview is split into parts of up to 3 days, each starting a new A4 page;
+   never break a word mid-word, wrap the teacher line at spaces only. */
+.overview-part + .overview-part {
+  break-before: page;
+}
+
 .overview {
-  font-size: 6pt;
+  font-size: 6.5pt;
+}
+
+thead {
+  display: table-header-group; /* repeat the day/period header on every page */
 }
 
 .overview td,
@@ -77,4 +91,22 @@ tr {
 
 .overview th:first-child {
   width: 0.9cm;
+}
+
+/* Browser fallback only: a hint on screen, gone on paper. Colours print as on screen. */
+.print-hint {
+  font-family: sans-serif;
+  background: #fff3cd;
+  padding: 6pt;
+}
+
+@media print {
+  .print-hint {
+    display: none;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }

@@ -197,6 +197,9 @@ Generic constraint types (not tied to any regulation). The first five plus `fixe
 | `teacher_max_gaps` | At most N free periods between a teacher's first and last lesson, per day (aSc "Прозорци"; per day is an assumption) |
 | `teacher_min_lessons_per_day` | On every day the teacher teaches, at least N periods; free days are fine |
 | `periods_reserved_for_subjects` | The listed periods (every day) hold only the listed subjects, e.g. periods 9–11 only for PE |
+| `allowed_rooms` | Lessons of a teacher, class and/or subject (all given must match) use only the listed rooms; only parts that need a room (contract 5, 04.12.2026) |
+| `day_ends_by_period` | On the listed days, a class / grade / all classes have no lesson after `last_period` (contract 5) |
+| `teacher_max_days` | Teacher teaches on at most N days a week, per week of A/B courses (contract 5) |
 
 Built-in hard rules (always on, not stored as constraints): a teacher is in at most one part-block per slot; two groups of the same class conflict if either is the whole class, they are the same group, or they belong to different splits, and conflicting groups never share a slot; a room holds at most `concurrent_capacity` part-blocks per slot; every `Course` gets exactly its `block_sizes`, each block being consecutive periods on one day; a part that needs a room gets one matching its room type and allowed rooms.
 

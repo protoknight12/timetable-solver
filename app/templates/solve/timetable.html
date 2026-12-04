@@ -98,6 +98,7 @@
             <button type="button" class="btn btn-outline-secondary" id="print-button"><i class="bi bi-printer"></i> Печат</button>
           </div>
         </form>
+        <h1 class="print-title d-none d-print-block">{{ 'Учител ' ~ teacher.name if teacher else 'Стая ' ~ room.name if room else 'Клас ' ~ current.name if current else 'Разписание' }}{% if week %}, седмица {{ week }}{% endif %}</h1>
         <div class="table-responsive">
           <table class="table table-bordered align-top timetable-grid">
             <caption class="visually-hidden">Седмично разписание на {{ teacher.name if teacher else room.name if room else current.name if current else '' }}</caption>

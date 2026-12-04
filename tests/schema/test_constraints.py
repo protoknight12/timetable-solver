@@ -33,6 +33,9 @@ VALID = {
     "subject_unavailable_slots": {"subject_id": 2, "slots": [{"day": 5, "period": 7}]},
     "teacher_max_gaps": {"teacher_id": 2, "max": 0},
     "teacher_min_lessons_per_day": {"teacher_id": 2, "min": 3},
+    "allowed_rooms": {"class_id": 1, "subject_id": 2, "room_ids": [3, 4]},
+    "day_ends_by_period": {"scope": "all", "days": [5], "last_period": 6},
+    "teacher_max_days": {"teacher_id": 2, "max_days": 3},
 }
 
 INVALID = [
@@ -91,6 +94,13 @@ INVALID = [
     ("teacher_max_gaps", {"teacher_id": 1, "max": -1}),
     ("teacher_max_gaps", {"teacher_id": 1}),
     ("teacher_min_lessons_per_day", {"teacher_id": 1, "min": 0}),
+    ("allowed_rooms", {"room_ids": [1]}),  # no teacher, class or subject
+    ("allowed_rooms", {"class_id": 1, "room_ids": []}),
+    ("allowed_rooms", {"class_id": 1, "room_ids": [1, 1]}),
+    ("day_ends_by_period", {"scope": "all", "days": [], "last_period": 6}),
+    ("day_ends_by_period", {"scope": "all", "days": [5], "last_period": 0}),
+    ("day_ends_by_period", {"scope": {"room": 1}, "days": [5], "last_period": 6}),
+    ("teacher_max_days", {"teacher_id": 1, "max_days": 0}),
     ("fixed_slot", {"course_id": 3, "blocks": []}),
     ("fixed_slot", {"course_id": 3, "blocks": [{"day": 5}]}),
     ("fixed_slot", {"course_id": 3, "blocks": [{"day": 5, "start_period": "1"}]}),
