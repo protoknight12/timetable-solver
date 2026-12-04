@@ -212,7 +212,8 @@ def test_overview_has_a_row_per_class_and_is_read_only(make_client, migrated):
     classes = [c.name for c in db.session.scalars(select(m.SchoolClass))]
     for role in ("admin", "viewer"):
         html = make_client(role).get("/overview").get_data(as_text=True)
-        body = html.split("<tbody>")[1]
+        # the screen table (a print-only copy split by days follows it)
+        body = html.split("<tbody>")[1].split("</tbody>")[0]
         assert body.count("<tr>") == len(classes)
         assert all(f">{n}</th>" in body for n in classes)
         assert "subject-" in body and "overview-grid" in html

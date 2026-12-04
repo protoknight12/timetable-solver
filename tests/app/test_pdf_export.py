@@ -76,9 +76,24 @@ def test_pdf_requires_login(migrated):
         assert migrated.test_client().get(url).status_code == 302
 
 
-def test_missing_weasyprint_flashes_instead_of_500(make_client, migrated, monkeypatch):
+def test_missing_weasyprint_falls_back_to_browser_print(
+    make_client, migrated, monkeypatch
+):
+    """Windows without GTK (local run): the same layout, printed by the browser."""
     _solved()
     monkeypatch.setitem(sys.modules, "weasyprint", None)  # makes the import fail
     client = make_client("viewer")
-    assert client.get("/timetable.pdf").status_code == 302
-    assert "PDF изтеглянето не е налично" in client.get("/timetable").text
+    klass = db.session.scalars(select(m.SchoolClass)).first()
+    for url, name in (
+        (f"/timetable.pdf?class={klass.id}", klass.name),
+        ("/overview.pdf", klass.name),
+    ):
+        resp = client.get(url)
+        assert resp.status_code == 200 and resp.mimetype == "text/html"
+        html = resp.get_data(as_text=True)
+        assert "window.print()" in html and "Запази като PDF" in html
+        assert '"DejaVu Sans"' in html  # pdf.css inlined, not HTML-escaped
+        assert name in html
+    overview = client.get("/overview.pdf").get_data(as_text=True)
+    # A4: the week is split, Monday-Wednesday and Thursday-Friday
+    assert "Понеделник–Сряда" in overview and "Четвъртък–Петък" in overview

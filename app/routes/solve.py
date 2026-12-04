@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from io import BytesIO
+from pathlib import Path
 
 from flask import (
     Blueprint,
@@ -699,26 +700,30 @@ def export_xlsx():
 
 
 def _pdf(template: str, download_name: str, back: dict, **ctx):
-    """Render a standalone print template to an A4 landscape PDF (FE-18)."""
-    try:  # lazy: Windows dev machines without GTK cannot import it
-        from weasyprint import CSS, HTML
-    except (ImportError, OSError):
-        flash(
-            "PDF изтеглянето не е налично на този сървър. Използвайте „Печат“.",
-            "warning",
-        )
-        return redirect(url_for("solve.timetable", **back))
+    """Render a standalone print template to an A4 landscape PDF (FE-18).
+
+    Without WeasyPrint (a Windows machine without GTK, e.g. a local run) the same page
+    and stylesheet are sent as HTML that opens the browser's print dialog, so "Save as
+    PDF" gives the same layout instead of an error.
+    """
     job = ctx["job"]
-    html = render_template(
-        template,
+    ctx.update(
         days=range(1, current_app.config["SCHOOL_DAYS"] + 1),
         day_names={d: n.capitalize() for d, n in DAY_NAMES.items()},
         periods=db.session.scalars(select(Period).order_by(Period.number)).all(),
         subject_styles=subject_css(db.session.scalars(select(Subject))),
-        **ctx,
+        doc_title=f"{download_name}-{job.id}",  # the browser's default file name
     )
-    css = CSS(filename=f"{current_app.static_folder}/css/pdf.css")
-    pdf = HTML(string=html).write_pdf(stylesheets=[css])
+    css_path = Path(current_app.static_folder) / "css" / "pdf.css"
+    try:  # lazy: Windows dev machines without GTK cannot import it
+        from weasyprint import CSS, HTML
+    except (ImportError, OSError):
+        current_app.logger.info("WeasyPrint unavailable: browser print fallback")
+        return render_template(
+            template, print_fallback=True, pdf_css=css_path.read_text("utf-8"), **ctx
+        )
+    html = render_template(template, **ctx)
+    pdf = HTML(string=html).write_pdf(stylesheets=[CSS(filename=str(css_path))])
     return send_file(
         BytesIO(pdf),
         as_attachment=True,

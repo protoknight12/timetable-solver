@@ -1,0 +1,5 @@
+{# Browser fallback when WeasyPrint is missing (see solve._pdf): same layout, printed by the browser. #}
+{% if print_fallback %}
+<p class="print-hint">В прозореца за печат изберете „Запази като PDF“ (Save as PDF).</p>
+<script>window.addEventListener("load", () => window.print());</script>
+{% endif %}
