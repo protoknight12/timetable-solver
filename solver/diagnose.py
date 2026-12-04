@@ -35,8 +35,9 @@ TEACHER_TYPES = (
     "teacher_available_days",
     "teacher_max_lessons_per_day",
     "teacher_min_lessons_per_day",
+    "teacher_max_days",
 )
-CLASS_TYPES = ("class_unavailable_slots",)
+CLASS_TYPES = ("class_unavailable_slots", "day_ends_by_period")
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ def _load(inp: SolverInput, course_ids) -> int:
 
 def _teacher_capacity(inp: SolverInput, teacher_id: int, cons) -> int:
     banned, cap, floor, days = set(), len(inp.periods), 0, set(inp.days)
+    max_days = len(inp.days)
     for c in cons:
         p = c.params
         if p.get("teacher_id") != teacher_id:
@@ -82,21 +84,45 @@ def _teacher_capacity(inp: SolverInput, teacher_id: int, cons) -> int:
             cap = min(cap, p["max"])
         elif c.type == "teacher_min_lessons_per_day":
             floor = max(floor, p["min"])
-    total = 0
+        elif c.type == "teacher_max_days":
+            max_days = min(max_days, p["max_days"])
+    per_day = []
     for d in inp.days:
         if d not in days:
             continue
         free = sum(1 for p in inp.periods if (d, p) not in banned)
         usable = min(free, cap)
-        total += usable if usable >= floor else 0
-    return total
+        per_day.append(usable if usable >= floor else 0)
+    # teacher_max_days: at best the teacher uses the roomiest days
+    return sum(sorted(per_day, reverse=True)[:max_days])
+
+
+def _covers_class(inp: SolverInput, c, class_id: int) -> bool:
+    if c.type == "class_unavailable_slots":
+        return c.params.get("class_id") == class_id
+    scope = c.params.get("scope")
+    grade = next((k.grade for k in inp.classes if k.id == class_id), None)
+    return scope == "all" or (
+        isinstance(scope, dict)
+        and (
+            scope.get("class_id") == class_id
+            or ("grade" in scope and scope["grade"] == grade)
+        )
+    )
 
 
 def _class_capacity(inp: SolverInput, class_id: int, cons) -> int:
     banned = set()
     for c in cons:
-        if c.params.get("class_id") == class_id:
+        if not _covers_class(inp, c, class_id):
+            continue
+        if c.type == "class_unavailable_slots":
             banned |= {(s["day"], s["period"]) for s in c.params["slots"]}
+        else:  # day_ends_by_period
+            last = c.params["last_period"]
+            banned |= {
+                (d, p) for d in c.params["days"] for p in inp.periods if p > last
+            }
     return len(inp.days) * len(inp.periods) - len(
         {(d, p) for d, p in banned if d in inp.days and p in inp.periods}
     )
@@ -162,7 +188,7 @@ def find_overloads(inp: SolverInput) -> list[Overload]:
         for combo in product(*splits[class_id].values()):
             ids = set(group_courses[w]).union(*(group_courses[g] for g in combo))
             worst = max(worst, _load(inp, ids))
-        mine = [c for c in mine_all if c.params.get("class_id") == class_id]
+        mine = [c for c in mine_all if _covers_class(inp, c, class_id)]
         base = len(inp.days) * len(inp.periods)
 
         def over(cons, k=class_id, load=worst):

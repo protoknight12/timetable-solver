@@ -225,6 +225,58 @@ class FixedSlotParams(_Model):
     )
 
 
+class AllowedRoomsParams(_Model):
+    teacher_id: PosInt | None = Field(
+        default=None, description="Only lessons this teacher teaches."
+    )
+    class_id: PosInt | None = Field(
+        default=None, description="Only lessons of this class (any of its groups)."
+    )
+    subject_id: PosInt | None = Field(
+        default=None, description="Only lessons of this subject."
+    )
+    room_ids: list[PosInt] = Field(
+        min_length=1,
+        json_schema_extra={"uniqueItems": True},
+        description="The only rooms these lessons may use.",
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> AllowedRoomsParams:
+        if (
+            self.teacher_id is None
+            and self.class_id is None
+            and self.subject_id is None
+        ):
+            raise ValueError("give at least one of teacher_id, class_id, subject_id")
+        _unique(self.room_ids, "room_ids")
+        return self
+
+
+class DayEndsByPeriodParams(_Model):
+    scope: ClassScope | GradeScope | Literal["all"] = Field(
+        description="One class, one grade, or 'all' classes."
+    )
+    days: list[PosInt] = Field(
+        min_length=1,
+        json_schema_extra={"uniqueItems": True},
+        description="School days the limit applies to, 1 = Monday.",
+    )
+    last_period: PosInt = Field(
+        description="The last period with lessons; later periods stay free."
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> DayEndsByPeriodParams:
+        _unique(self.days, "days")
+        return self
+
+
+class TeacherMaxDaysParams(_Model):
+    teacher_id: TeacherId
+    max_days: PosInt = Field(description="Most days a week the teacher teaches at all.")
+
+
 # --------------------------------------------------------------------------
 # Constraints
 # --------------------------------------------------------------------------
@@ -354,6 +406,27 @@ class FixedSlot(_Constraint):
     params: FixedSlotParams
 
 
+class AllowedRooms(_Constraint):
+    """Lessons of a teacher, class and/or subject (all given must match) use only these rooms."""
+
+    type: Literal["allowed_rooms"]
+    params: AllowedRoomsParams
+
+
+class DayEndsByPeriod(_Constraint):
+    """On the listed days a class (grade, all) has no lesson after ``last_period``."""
+
+    type: Literal["day_ends_by_period"]
+    params: DayEndsByPeriodParams
+
+
+class TeacherMaxDays(_Constraint):
+    """A teacher teaches on at most N days a week."""
+
+    type: Literal["teacher_max_days"]
+    params: TeacherMaxDaysParams
+
+
 ConstraintModel = Annotated[
     TeacherAvailableDays
     | TeacherUnavailableSlots
@@ -368,7 +441,10 @@ ConstraintModel = Annotated[
     | ClassUnavailableSlots
     | SubjectUnavailableSlots
     | TeacherMaxGaps
-    | TeacherMinLessonsPerDay,
+    | TeacherMinLessonsPerDay
+    | AllowedRooms
+    | DayEndsByPeriod
+    | TeacherMaxDays,
     Field(discriminator="type"),
 ]
 

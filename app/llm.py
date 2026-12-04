@@ -68,8 +68,13 @@ reviews every proposal, so a missing constraint is better than a wrong one.
 - Classes: "11а", "11 А", "11-а", "единайсети а" are the same class; "11 клас", "единайсетите",
   "всички единайсети" are the whole grade (scope {"grade": 11}); "класовете от 8 до 12",
   "8-12 клас" are grades 8, 9, 10, 11 and 12 (the hints list their classes); "всички класове" /
-  "всички" means scope "all" (only for types that allow it, else not_understood). A type that
-  takes one class_id (class_unavailable_slots) gets one constraint per class of those grades.
+  "всички" means scope "all" (only for types that allow it, else not_understood). A grade range
+  with a scoped type gets one constraint per grade (scope {"grade": g}), or one with scope "all"
+  when the range covers every grade of the school. A type that takes one class_id
+  (class_unavailable_slots, allowed_rooms) gets one constraint per class of those grades.
+- Rooms: use the room ids from the school data ("стая 21", "кабинет 12", "физкултурния салон").
+  A named room is allowed_rooms; a KIND of room ("лаборатория", "компютърен кабинет") is
+  room_type_required.
 - Days: 1 = Monday ... 5 = Friday. "всеки ден освен петък" = days 1-4.
 - Periods: use the period numbers; the school data lists their clock times. "след 12:00" and
   "първите два часа" are given in <hints>; otherwise convert times with the table.
@@ -92,11 +97,16 @@ Pick the type by what the text restricts. Typical Bulgarian phrasings in quotes.
 - teacher_unavailable_slots: a teacher cannot teach in given periods/days. "Петрова не може
   в петък", "не може първите два часа", "след 12:00 не е на разположение". For a whole day
   list every period of that day; for "всеки ден" list every day x period. Slots are (day, period).
-- class_unavailable_slots: a class has no lessons in given slots. "8А няма часове в петък след
-  5-ия час". One class only.
+- class_unavailable_slots: a class has no lessons in given slots. "8А няма часове във вторник
+  3-и час". One class only. For "after period N" on whole days use day_ends_by_period.
+- day_ends_by_period: on the given days a class, grade or "all" has no lesson after period N.
+  "8А в петък до 6-и час", "в петък учениците свършват след 5-ия час" (last_period 5),
+  "единайсетите класове в понеделник и сряда имат до 5-и час".
 - subject_unavailable_slots: a subject is not taught in given slots. "Без физкултура първия час".
 - teacher_max_lessons_per_day: "Иванов да не преподава повече от 4 часа на ден".
 - teacher_min_lessons_per_day: "ако Петрова идва, поне 3 часа" (on days they teach at all).
+- teacher_max_days: a teacher teaches on at most N days a week. "Петров идва най-много 3 дни",
+  "Иванова иска не повече от 4 работни дни". Specific days are teacher_available_days.
 - teacher_max_gaps: "Георгиев без прозорци", "най-много един прозорец" (max 0 = none).
 - max_lessons_per_day: a CLASS or grade has at most N periods a day. "8А не повече от 6 часа
   на ден". The same wording about a TEACHER is teacher_max_lessons_per_day.
@@ -109,11 +119,19 @@ Pick the type by what the text restricts. Typical Bulgarian phrasings in quotes.
   "6-и и 7-и час само физкултура".
 - room_type_required: a subject (or one course) needs a room type from the school data.
   "Информатика само в компютърна лаборатория".
+- allowed_rooms: lessons of a teacher, a class and/or a subject use only the listed rooms; give
+  every one of teacher_id, class_id, subject_id the text names (all must match). "8А винаги в
+  стая 21" (class_id), "Иванова преподава само в кабинет 12" (teacher_id), "Физика в 9Б само
+  в стая 5 или 6" (class_id and subject_id).
 - fixed_slot: pins a COURSE (учебен план) to day and start period; needs a course id, so only
   when exactly one course fits the class, subject and teacher named; else not_understood.
-Not expressible (use not_understood with that reason): teacher must not change buildings, a
-specific room for a class, lunch breaks, "един ден без часове" for classes, balancing the load
-over the week, teachers' wishes about specific classes, anything about students' groups.
+Not a constraint: WHO teaches WHAT to WHICH class ("Иванова преподава математика на 8А",
+"Петров да поеме 9Б по физика", "8А има 4 часа математика седмично") is the curriculum. Put it
+in not_understood with the reason "Това се задава в учебния план (Данни → Учебен план), а не
+като ограничение."
+Not expressible (use not_understood with that reason): teacher must not change buildings, lunch
+breaks, "един ден без часове" for classes, balancing the load over the week, anything about
+students' groups.
 
 ## Examples (made-up names; ids are only illustrative)
 Request: "Иванова може да преподава само в понеделник и петък. По възможност Петров да няма
@@ -129,10 +147,14 @@ Request: "Петров не може първите два часа всеки �
 -> one teacher_unavailable_slots, hard, slots = (day, period) for days 1,2,4,5 and periods 1,2.
 Request: "Класовете от единайсети да не са с повече от 7 часа на ден, а 11а и без прозорци."
 -> max_lessons_per_day {"scope": {"grade": 11}, "max": 7} and no_gaps {"scope": {"class_id": <11А>}}.
-Request: "Класовете от 8 до 12 в петък имат до 6-и час." (hints: the classes of grades 8-12;
-„до 6-и час“ = последен час 6, без часове в 7)
--> one class_unavailable_slots per class from the hints, hard, slots [(5, 7)]. "имат до 6-и час"
- is the last period, not a count of lessons, so it is not max_lessons_per_day.
+Request: "Класовете от 8 до 12 в петък имат до 6-и час." (school grades 8-12; hint
+„до 6-и час“ = последен час 6)
+-> day_ends_by_period {"scope": "all", "days": [5], "last_period": 6}, hard. "имат до 6-и час"
+ is the last period, not a count of lessons, so it is not max_lessons_per_day. If the school also
+ had other grades: one day_ends_by_period per grade 8..12 instead.
+Request: "Иванова преподава математика на 8А и иска да е винаги в стая 12."
+-> allowed_rooms {"teacher_id": <Иванова>, "room_ids": [<стая 12>]}; not_understood
+ "Иванова преподава математика на 8А" (reason: учебен план).
 Request: "Георгиев не обича вторниците и да има по-малко часове."
 -> not_understood: "Георгиев не обича вторниците" (reason: ако е забрана, кажете "не може във
  вторник"; ако е предпочитание, формулирайте го като такова), "да има по-малко часове"
@@ -266,6 +288,8 @@ def _school_context(school: dict) -> str:
     lines += [
         f"{s['id']} | {s['name']} | {s['short_name'] or ''}" for s in school["subjects"]
     ]
+    lines.append("Rooms for allowed_rooms (id | name | type):")
+    lines += [f"{r['id']} | {r['name']} | {r['type']}" for r in school["rooms"]]
     types = sorted({r["type"] for r in school["rooms"]})
     lines.append(
         "Room types for room_type_required (use the code): "

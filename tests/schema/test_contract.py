@@ -2,12 +2,14 @@
 
 import copy
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from schema import (
     CONTRACT_VERSION,
+    Constraint,
     ContractError,
     LessonPlacement,
     SolveResult,
@@ -70,11 +72,28 @@ def test_v2_input_without_week_still_parses(data):
     assert {c.week for c in load_solver_input(data).courses} == {None}
 
 
+def test_new_types_report_unknown_rooms_and_periods():
+    path = EXAMPLE.with_name("split_practice.json")
+    inp = load_solver_input(json.loads(path.read_text(encoding="utf-8")))
+    bad = (
+        Constraint(1, "allowed_rooms", True, {"class_id": 1, "room_ids": [99]}),
+        Constraint(
+            2,
+            "day_ends_by_period",
+            True,
+            {"scope": "all", "days": [5], "last_period": 9},
+        ),
+    )
+    codes = {(p.code, p.path) for p in replace(inp, constraints=bad).problems()}
+    assert ("unknown_reference", "constraints[0].params.room_ids") in codes
+    assert ("out_of_range", "constraints[1].params.last_period") in codes
+
+
 def test_week_example_round_trips():
     path = EXAMPLE.with_name("ab_weeks.json")
     inp = load_solver_input(json.loads(path.read_text(encoding="utf-8")))
     assert [c.week for c in inp.courses] == [None, "A", "B"]
-    assert inp.to_dict()["contract_version"] == CONTRACT_VERSION == 4
+    assert inp.to_dict()["contract_version"] == CONTRACT_VERSION == 5
     assert load_solver_input(json.loads(json.dumps(inp.to_dict()))) == inp
 
 

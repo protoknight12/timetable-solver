@@ -82,10 +82,10 @@ Why not train our own AI model: no dataset, no GPUs at schools, weaker Bulgarian
 - Forms for teachers, subjects, rooms, classes (with groups/splits), periods, curriculum („Учебен план“).
 - Import from an Excel/CSV template, and **import of a school's aSc export** (the program most Bulgarian schools use).
 
-**Rules (14 types, plus built-in rules)**
-- Teacher: available days, unavailable slots, max lessons per day, min lessons per day, max gaps („прозорци“).
-- Class: max lessons per day, no gaps, day starts with first period, unavailable slots, max times one subject per day.
-- Subject/room: room type required, subject unavailable slots, periods reserved for subjects (e.g. PE in periods 9–11), fixed slot.
+**Rules (17 types, plus built-in rules)**
+- Teacher: available days, unavailable slots, max lessons per day, min lessons per day, max gaps („прозорци“), max working days.
+- Class: max lessons per day, no gaps, day starts with first period, last period of the day, unavailable slots, max times one subject per day.
+- Subject/room: room type required, allowed rooms (for a teacher, class and/or subject), subject unavailable slots, periods reserved for subjects (e.g. PE in periods 9–11), fixed slot.
 - Every rule is **hard** (must hold) or a **preference** with a weight.
 - Built in, always on: a teacher, group or room is never double-booked; room seats ≥ students; computer rooms for subjects that need computers.
 - Split classes (language groups, practice groups), joint lessons of several classes, alternating **A/B weeks**.
@@ -118,7 +118,7 @@ Why not train our own AI model: no dataset, no GPUs at schools, weaker Bulgarian
 | Solve time, demo school | about 0.6 s |
 | Automated tests | 743, all passing (22.11) |
 | Git history | 174 commits, PRs #1–#112, every change through a PR with CI |
-| Rule types | 14 + built-in rules |
+| Rule types | 17 + built-in rules |
 
 Re-measure the solve times on the final build before putting them on a slide.
 

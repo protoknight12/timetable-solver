@@ -545,3 +545,100 @@ def test_teacher_min_lessons_per_day_hard_and_soft():
         build(inp, *pin, soft(1, "teacher_min_lessons_per_day", 4, teacher_id=1, min=2))
     )
     assert res.objective == 8  # one period short on each of 2 days
+
+
+# --- allowed_rooms (contract 5) --------------------------------------------
+
+TWO_ROOMS = [{"id": 1, "type": "regular"}, {"id": 2, "type": "regular"}]
+
+
+def rooms_of(res):
+    return {x.course_id: x.room_id for x in res.lessons}
+
+
+def test_allowed_rooms_by_class_teacher_and_both():
+    # course 1: class 1, teacher 1; course 2: class 2, teacher 2; both need a room
+    two = make(
+        [1],
+        [1, 2],
+        [([1], [1], [1], "regular"), ([1], [2], [2], "regular")],
+        rooms=TWO_ROOMS,
+    )
+    res = go(build(two, hard(1, "allowed_rooms", class_id=1, room_ids=[2])))
+    assert rooms_of(res)[1] == 2
+    res = go(build(two, hard(1, "allowed_rooms", teacher_id=2, room_ids=[1])))
+    assert rooms_of(res)[2] == 1
+    # every id given must match: teacher 2 never teaches class 1, so this rule matches
+    # nothing; if it matched course 1, both courses would need room 2 in one slot
+    nothing = hard(1, "allowed_rooms", class_id=1, teacher_id=2, room_ids=[2])
+    class2 = hard(2, "allowed_rooms", class_id=2, room_ids=[2])
+    assert go(replace(build(two, nothing, class2), periods=(1,))).status in SOLVED
+
+
+def test_allowed_rooms_hard_conflict_and_soft_price():
+    one_slot = make(
+        [1],
+        [1],
+        [([1], [1], [1], "regular"), ([1], [2], [2], "regular")],
+        rooms=TWO_ROOMS,
+    )
+    both = (
+        hard(1, "allowed_rooms", class_id=1, room_ids=[2]),
+        hard(2, "allowed_rooms", class_id=2, room_ids=[2]),
+    )
+    assert go(build(one_slot, *both)).status == "INFEASIBLE"
+    # explain mode (BE-11) names both rules as the conflict
+    res = solve(build(one_slot, *both), time_limit_s=5, num_workers=1)
+    assert res.conflicting_constraint_ids == (1, 2)
+    assert go(replace(build(one_slot, *both), periods=(1, 2))).status in SOLVED
+    prefs = (
+        soft(1, "allowed_rooms", 3, class_id=1, room_ids=[2]),
+        soft(2, "allowed_rooms", 3, class_id=2, room_ids=[2]),
+    )
+    assert go(build(one_slot, *prefs)).objective == 3
+
+
+def test_allowed_rooms_never_gives_a_room_to_a_part_without_one():
+    inp = make([1], [1], [([1], [1], [1])], rooms=TWO_ROOMS, classes=1)
+    res = go(build(inp, hard(1, "allowed_rooms", class_id=1, room_ids=[2])))
+    assert [x.room_id for x in res.lessons] == [None]
+
+
+# --- day_ends_by_period -----------------------------------------------------
+
+
+def test_day_ends_by_period_hard_soft_and_scope():
+    two_on_one_day = make([1], [1, 2, 3], [([1, 1], [1], [1])], classes=1)
+
+    def ends(n, **kw):
+        return {"scope": "all", "days": [1], "last_period": n, **kw}
+
+    assert (
+        go(build(two_on_one_day, hard(1, "day_ends_by_period", **ends(1)))).status
+        == "INFEASIBLE"
+    )  # two lessons, one period left
+    res = go(build(two_on_one_day, hard(1, "day_ends_by_period", **ends(2))))
+    assert slots(res, 1) == [(1, 1), (1, 2)]
+    assert (
+        go(build(two_on_one_day, soft(1, "day_ends_by_period", 4, **ends(1)))).objective
+        == 4
+    )
+    # class 2 (grade 9) has no lessons; class 1 is grade 8
+    two_classes = make([1], [1, 2, 3], [([1, 1], [1], [1])], classes=2)
+    other_grade = hard(1, "day_ends_by_period", **{**ends(1), "scope": {"grade": 9}})
+    assert go(build(two_classes, other_grade, grades={1: 8, 2: 9})).status in SOLVED
+    other_day = hard(1, "day_ends_by_period", **{**ends(1), "days": [2]})
+    assert go(build(replace(two_on_one_day, days=(1, 2)), other_day)).status in SOLVED
+
+
+# --- teacher_max_days -------------------------------------------------------
+
+
+def test_teacher_max_days_hard_and_soft():
+    # three single lessons of one teacher, one period a day: needs three days
+    three = make([1, 2, 3], [1], [([1, 1, 1], [1], [1])], classes=1)
+    cap = {"teacher_id": 1, "max_days": 2}
+    assert go(build(three, hard(1, "teacher_max_days", **cap))).status == "INFEASIBLE"
+    res = go(build(replace(three, periods=(1, 2)), hard(1, "teacher_max_days", **cap)))
+    assert len({x.day for x in res.lessons}) <= 2
+    assert go(build(three, soft(1, "teacher_max_days", 5, **cap))).objective == 5

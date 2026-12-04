@@ -624,6 +624,85 @@ def _add_fixed_slot(tm: TimetableModel, c) -> None:
     _limit(tm, c, cp_model.LinearExpr.sum(moved), 0, len(moved))
 
 
+def _allowed_room_parts(inp: SolverInput, params: dict) -> set[int]:
+    """Parts matching every id given in an ``allowed_rooms`` constraint."""
+    class_of = {g.id: g.class_id for g in inp.groups}
+    return {
+        p.id
+        for c in inp.courses
+        for p in c.parts
+        if params.get("teacher_id") in (None, *p.teacher_ids)
+        and params.get("subject_id") in (None, p.subject_id)
+        and params.get("class_id") in (None, *(class_of[g] for g in p.group_ids))
+    }
+
+
+def _add_allowed_rooms(tm: TimetableModel, c) -> None:
+    # ASSUMPTION: only parts that need a room (they have room literals) are
+    # touched; the rule never makes a part need a room. Soft pays per part-block
+    # placed in another room. Hard bans the other rooms through the literal, so
+    # explain mode (BE-11) works without a special case.
+    parts = _allowed_room_parts(tm.inp, c.params)
+    allowed = set(c.params["room_ids"])
+    lits = [
+        lit
+        for (pid, _), by_room in tm.room_start.items()
+        if pid in parts
+        for r, starts in by_room.items()
+        if r not in allowed
+        for lit in starts.values()
+    ]
+    if lits:
+        _limit(tm, c, cp_model.LinearExpr.sum(lits), 0, len(lits))
+
+
+def _scope_class_ids(inp: SolverInput, scope) -> set[int]:
+    return {
+        k.id
+        for k in inp.classes
+        if scope == "all"
+        or scope.get("class_id") == k.id
+        or ("grade" in scope and k.grade == scope["grade"])
+    }
+
+
+def _add_day_ends_by_period(tm: TimetableModel, c) -> None:
+    # Like class_unavailable_slots for every class in scope, with the slots after
+    # last_period on the listed days. Soft pays per period after the last one.
+    classes = _scope_class_ids(tm.inp, c.params["scope"])
+    in_scope = {g.id for g in tm.inp.groups if g.class_id in classes}
+    cids = [
+        k.id
+        for k in tm.inp.courses
+        if any(set(p.group_ids) & in_scope for p in k.parts)
+    ]
+    slots = {
+        (d, p)
+        for d in c.params["days"]
+        for p in tm.inp.periods
+        if p > c.params["last_period"]
+    }
+    lits = _banned_slot_lits(tm, cids, slots)
+    if lits:
+        _limit(tm, c, cp_model.LinearExpr.sum(lits), 0, len(lits))
+
+
+def _add_teacher_max_days(tm: TimetableModel, c) -> None:
+    # ASSUMPTION: a day counts when the teacher teaches at least one period on
+    # it; with A/B weeks the limit holds in each week. Soft pays per day over.
+    m, cap = tm.model, c.params["max_days"]
+    for week in _passes(tm):
+        used = []
+        for d in tm.inp.days:
+            lits = [x for ls in _teacher_day_occ(tm, c, week, d).values() for x in ls]
+            if lits:
+                u = m.new_bool_var(f"tday{c.id}{week}d{d}")
+                m.add_max_equality(u, lits)
+                used.append(u)
+        if len(used) > cap:
+            _limit(tm, c, cp_model.LinearExpr.sum(used), cap, len(used))
+
+
 _ADDERS = {
     "teacher_available_days": _add_teacher_available_days,
     "teacher_unavailable_slots": _add_teacher_unavailable_slots,
@@ -639,6 +718,9 @@ _ADDERS = {
     "subject_unavailable_slots": _add_subject_unavailable_slots,
     "teacher_max_gaps": _add_teacher_max_gaps,
     "teacher_min_lessons_per_day": _add_teacher_min_lessons_per_day,
+    "allowed_rooms": _add_allowed_rooms,
+    "day_ends_by_period": _add_day_ends_by_period,
+    "teacher_max_days": _add_teacher_max_days,
 }
 
 

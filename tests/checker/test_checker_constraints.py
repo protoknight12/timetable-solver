@@ -302,3 +302,50 @@ def test_teacher_min_lessons_per_day():
     ]  # fmt: skip
     assert run(c, two[:1], lesson(1, 1, 1, 1)) != []  # a lone lesson is short
     assert run(c, [], *()) == []  # no lessons at all: nothing to check
+
+
+def test_allowed_rooms():
+    roomy = [course(1, [1], part(1, needs_room=True))]
+    c = con(7, "allowed_rooms", {"class_id": 1, "room_ids": [2]})
+    assert run(c, roomy, lesson(1, 1, 1, 1, room=2)) == []
+    assert run(c, roomy, lesson(1, 1, 1, 1, room=1)) == [
+        v("allowed_rooms", "room_not_allowed",
+          ("course", 1), ("part", 1), ("room", 1), ("day", 1), cid=7)
+    ]  # fmt: skip
+    # every id given must match: teacher 2 does not teach this lesson
+    other = con(7, "allowed_rooms", {"class_id": 1, "teacher_id": 2, "room_ids": [2]})
+    assert run(other, roomy, lesson(1, 1, 1, 1, room=1)) == []
+    # a class matches through a split group too; a lesson without a room is not judged
+    split = [course(1, [1], part(1, groups=(2,), needs_room=True))]
+    assert len(run(c, split, lesson(1, 1, 1, 1, room=1))) == 1
+    assert run(c, [ONE], lesson(1, 1, 1, 1)) == []
+
+
+def test_day_ends_by_period():
+    c = con(
+        7, "day_ends_by_period", {"scope": {"grade": 8}, "days": [1], "last_period": 2}
+    )
+    assert run(c, [ONE], lesson(1, 1, 1, 2)) == []
+    assert run(c, [ONE], lesson(1, 1, 2, 3)) == []  # another day
+    assert run(c, [ONE], lesson(1, 1, 1, 3)) == [
+        v("day_ends_by_period", "lesson_after_last_period",
+          ("course", 1), ("part", 1), ("day", 1), ("period", 3), cid=7)
+    ]  # fmt: skip
+    other_class = con(
+        7,
+        "day_ends_by_period",
+        {"scope": {"class_id": 2}, "days": [1], "last_period": 2},
+    )
+    assert run(other_class, [ONE], lesson(1, 1, 1, 3)) == []
+
+
+def test_teacher_max_days():
+    two = [course(1, [1, 1], part(1))]
+    c = con(7, "teacher_max_days", {"teacher_id": 1, "max_days": 1})
+    assert run(c, two, lesson(1, 1, 1, 1), lesson(1, 1, 1, 2)) == []
+    assert run(c, two, lesson(1, 1, 1, 1), lesson(1, 1, 2, 1)) == [
+        v("teacher_max_days", "teacher_too_many_days", ("teacher", 1), cid=7)
+    ]
+    # A and B weeks are counted apart
+    ab = [course(1, [1], part(1), week="A"), course(2, [1], part(2), week="B")]
+    assert run(c, ab, lesson(1, 1, 1, 1), lesson(2, 2, 2, 1)) == []

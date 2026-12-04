@@ -191,6 +191,7 @@ def test_school_context_has_period_times_short_names_and_courses(admin):
     assert "БЕЛ" in text  # subject short name
     assert teacher_by("Иванов").name in text
     assert "Courses for fixed_slot" in text
+    assert "Rooms for allowed_rooms" in text
     assert "1=понеделник" in text and "5=петък" in text
 
 

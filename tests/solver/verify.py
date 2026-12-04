@@ -204,6 +204,27 @@ def measure(inp, result, con) -> int:
             else:
                 total += max(0, max(seen) - min(seen) + 1 - len(seen) - p["max"])
         return total
+    if con.type == "allowed_rooms":
+        class_of = {g.id: g.class_id for g in inp.groups}
+        return sum(
+            les.room_id is not None and les.room_id not in p["room_ids"]
+            for les, part in rows
+            if p.get("teacher_id") in (None, *part.teacher_ids)
+            and p.get("subject_id") in (None, part.subject_id)
+            and p.get("class_id") in (None, *(class_of[g] for g in part.group_ids))
+        )
+    if con.type == "day_ends_by_period":
+        in_scope = {k for k, _ in _combos(inp, p["scope"])}
+        members = {g.id for g in inp.groups if g.class_id in in_scope}
+        return sum(
+            les.day in p["days"] and q > p["last_period"]
+            for les, part in rows
+            if members & set(part.group_ids)
+            for q in periods(les)
+        )
+    if con.type == "teacher_max_days":
+        days = {les.day for les, part in rows if p["teacher_id"] in part.teacher_ids}
+        return max(0, len(days) - p["max_days"])
     if con.type == "periods_reserved_for_subjects":
         allowed, reserved = set(p["subject_ids"]), set(p["periods"])
         banned = {
