@@ -113,6 +113,26 @@ def test_whole_grades():
     assert r.find_classes("за 7 клас", CLASSES) == ([], [])  # no such grade
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Класовете от 8-12 в петък имат до 6ти час",
+        "класовете от 8 до 12",
+        "класове 8–12",
+        "от 8-ми до 12-ти клас",
+        "8-12 клас",
+        "класовете от осми до дванайсети",
+    ],
+)
+def test_grade_ranges(text):
+    assert r.find_classes(text, CLASSES) == ([], [8, 11, 12])  # no 9th or 10th here
+
+
+def test_a_range_of_periods_is_not_a_range_of_grades():
+    assert r.find_classes("класовете от 8 до 12 час", CLASSES) == ([], [])
+    assert r.find_classes("от 8 до 12 часа", CLASSES) == ([], [])
+
+
 def test_subjects_short_names_aliases_and_inflection():
     def names(text):
         return ids(r.find_subjects(text, SUBJECTS))
@@ -153,6 +173,20 @@ def test_first_n_periods():
     assert r.period_hints("във втория час", PERIODS)[0].endswith("час 2")
 
 
+@pytest.mark.parametrize(
+    "text", ["до 6ти час", "до 6-и час", "до 6 час", "до шестия час"]
+)
+def test_last_period_hint(text):
+    (hint,) = r.period_hints(f"в петък имат {text}", PERIODS)
+    assert hint.endswith("последен час 6; без часове в 7")
+
+
+def test_after_nth_period_hint_and_counts_stay_out():
+    assert r.period_hints("след 5-ия час", PERIODS)[0].endswith("часове 6–7")
+    assert r.period_hints("до 7-ми час", PERIODS)[0].endswith("няма по-късни часове")
+    assert r.period_hints("до 6 часа на ден", PERIODS) == []  # a count, not a period
+
+
 def test_day_hints():
     assert "дни 1–4" in r.day_hints("всеки ден освен петък", 5)[0]
     assert "дни 1, 4–5" in r.day_hints("всеки ден без вторник и сряда", 5)[0]
@@ -174,3 +208,12 @@ def test_resolve_collects_hints_for_the_prompt():
     assert "клас = 11 11 А" in text
     assert "часове 6–7" in text
     assert found.classes == [11]
+
+
+def test_grade_range_names_every_class_of_those_grades():
+    found = r.resolve("Класовете от 8-12 в петък имат до 6ти час", SCHOOL)
+    assert found.grades == [8, 11, 12] and found.classes == []
+    assert found.grade_classes == [10, 11, 12, 13]
+    text = "\n".join(found.hints)
+    assert "випуск 11 = класове 11 11 А, 12 11Б (профил)" in text
+    assert "последен час 6; без часове в 7" in text

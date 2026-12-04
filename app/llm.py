@@ -9,6 +9,7 @@ a "not understood" fragment and is never saved. Needs an admin to confirm in /co
 from __future__ import annotations
 
 import json
+from collections import Counter
 
 import anthropic
 from flask import current_app
@@ -65,8 +66,10 @@ reviews every proposal, so a missing constraint is better than a wrong one.
   If several subjects fit, choose the one whose name matches exactly; otherwise ambiguous.
   Subjects ending in "/уп" are practice lessons: use them only when the request says practice.
 - Classes: "11а", "11 А", "11-а", "единайсети а" are the same class; "11 клас", "единайсетите",
-  "всички единайсети" are the whole grade (scope {"grade": 11}); "всички класове" / "всички"
-  means scope "all" (only for types that allow it, else not_understood).
+  "всички единайсети" are the whole grade (scope {"grade": 11}); "класовете от 8 до 12",
+  "8-12 клас" are grades 8, 9, 10, 11 and 12 (the hints list their classes); "всички класове" /
+  "всички" means scope "all" (only for types that allow it, else not_understood). A type that
+  takes one class_id (class_unavailable_slots) gets one constraint per class of those grades.
 - Days: 1 = Monday ... 5 = Friday. "всеки ден освен петък" = days 1-4.
 - Periods: use the period numbers; the school data lists their clock times. "след 12:00" and
   "първите два часа" are given in <hints>; otherwise convert times with the table.
@@ -126,6 +129,10 @@ Request: "Петров не може първите два часа всеки �
 -> one teacher_unavailable_slots, hard, slots = (day, period) for days 1,2,4,5 and periods 1,2.
 Request: "Класовете от единайсети да не са с повече от 7 часа на ден, а 11а и без прозорци."
 -> max_lessons_per_day {"scope": {"grade": 11}, "max": 7} and no_gaps {"scope": {"class_id": <11А>}}.
+Request: "Класовете от 8 до 12 в петък имат до 6-и час." (hints: the classes of grades 8-12;
+„до 6-и час“ = последен час 6, без часове в 7)
+-> one class_unavailable_slots per class from the hints, hard, slots [(5, 7)]. "имат до 6-и час"
+ is the last period, not a count of lessons, so it is not max_lessons_per_day.
 Request: "Георгиев не обича вторниците и да има по-малко часове."
 -> not_understood: "Георгиев не обича вторниците" (reason: ако е забрана, кажете "не може във
  вторник"; ако е предпочитание, формулирайте го като такова), "да има по-малко часове"
@@ -365,7 +372,7 @@ def check_references(constraint, found: llm_resolve.Resolved) -> str | None:
     class_id = params.get("class_id") or (
         scope.get("class_id") if isinstance(scope, dict) else None
     )
-    if class_id is not None and class_id not in found.classes:
+    if class_id is not None and class_id not in found.classes + found.grade_classes:
         return "Класът не е назован ясно в текста."
     return None
 
@@ -414,4 +421,9 @@ def propose_constraints(text: str) -> tuple[list[Constraint], list[str]]:
         )
     db.session.add_all(saved)
     db.session.commit()
+    # The same rejection for many proposals (one per class) is shown once, with a count.
+    counts = Counter(not_understood)
+    not_understood = [
+        f"{line} ({counts[line]} пъти)" if counts[line] > 1 else line for line in counts
+    ]
     return saved, not_understood
