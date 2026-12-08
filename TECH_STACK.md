@@ -71,8 +71,8 @@ The app must work end to end **with the LLM switched off**. Manual constraint en
 |---|---|---|
 | Constraint format | Pydantic v2 | One source of truth: validates LLM output, generates the JSON Schema given to the LLM, documents the format |
 | LLM access | Anthropic Python SDK, tool use / structured output | Forces LLM output into the Pydantic schema; invalid output is dropped before an admin sees it |
-| Interactivity | HTMX 2 from CDN (decided, in use) | Job status polling and confirm/reject buttons without a JS build. Alpine.js is not used |
-| Styling | Bootstrap 5.3 + Bootstrap Icons via CDN (decided, used since FE-02) | No build step; built-in dark mode via `data-bs-theme` |
+| Interactivity | HTMX 2, served from `app/static/vendor/` (decided, in use) | Job status polling and confirm/reject buttons without a JS build. Alpine.js is not used |
+| Styling | Bootstrap 5.3 + Bootstrap Icons, served from `app/static/vendor/` (decided, used since FE-02; CDN until 12.2026) | No build step; built-in dark mode via `data-bs-theme` |
 | Auth | Flask-Login | Already familiar from earlier projects |
 | Forms / security | Flask-WTF (CSRF), Flask-Limiter (rate limits, Redis storage) | The jury scores CSRF and rate limiting (BE-05) |
 | Excel export | openpyxl | Schools will want the timetable as a spreadsheet |
@@ -341,7 +341,7 @@ SOLVER_TIME_LIMIT_S=60
 1. License: **MIT** (§14). Short and permissive; no dependency forces another choice.
 2. ~~Data model and constraint format (sections 5–6).~~ Agreed 13.11.2026 (TEAM-03).
    **[DECIDE]** Contract v2 (`StudentGroup.split`, PR #49) and the same-day block rule (PR #48, gap rule dropped in #55) were added on 14.11 and still need Hristian's explicit OK.
-3. CSS framework: **Bootstrap 5.3 from CDN**. Already in use, built-in dark mode, no build step.
-4. HTMX: **v2 from CDN**. Already in use, no JS build.
+3. CSS framework: **Bootstrap 5.3**, served locally from `app/static/vendor/`. Already in use, built-in dark mode, no build step.
+4. HTMX: **v2**, served locally from `app/static/vendor/`. Already in use, no JS build.
 5. Solver time limit: **60 s** (`SOLVER_TIME_LIMIT_S`, the app default; the issue's 30 s proposal was not adopted). Demo school solves in ~3 s.
 6. Hosting: **online on a VPS** (Hetzner, Ubuntu 24.04, Docker Compose + Caddy), public HTTPS URL required by the rules, plus an offline laptop copy and a recorded video as backup. Deploy pending the VPS (`be-02-deploy`).

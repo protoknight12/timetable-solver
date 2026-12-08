@@ -74,7 +74,7 @@ Flask-Login · openpyxl · uv · ruff · pytest · GitHub Actions · Docker Comp
 
 ## Frontend conventions
 
-- Server-rendered Jinja2 pages that extend `app/templates/base.html`; Bootstrap 5.3 from CDN (no build step); HTMX only where a page needs it.
+- Server-rendered Jinja2 pages that extend `app/templates/base.html`; Bootstrap 5.3, Bootstrap Icons and HTMX served from `app/static/vendor/` (no build step, works offline); HTMX only where a page needs it.
 - Theme is controlled by `data-bs-theme` on `<html>` (set in `base.html`, toggled by `static/js/theme.js`). Use Bootstrap
   theme-aware classes (`bg-body-tertiary`, `text-body`, ...) and never hard-code colors, so dark mode stays readable.
 - Routes live in `app/routes/` (blueprint `pages` for plain pages). Link with `url_for`, never hard-coded paths.

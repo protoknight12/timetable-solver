@@ -134,7 +134,7 @@ Current limits:
 - Login works (BE-05): roles `admin` (Администратор, may change data) and `viewer` (Преглед, read only),
   CSRF on every form, and login attempts limited to 5 per minute. Create an account first (see above).
 - The "Разписание" menu item is disabled until its page exists.
-- Bootstrap and Bootstrap Icons load from the jsDelivr CDN, so the pages look unstyled without an internet connection.
+- Bootstrap, Bootstrap Icons and HTMX are served from `app/static/vendor/`, so the pages work without an internet connection.
 
 ### Frontend layout
 
