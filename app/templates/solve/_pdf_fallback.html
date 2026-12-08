@@ -1,5 +1,9 @@
 {# Browser fallback when WeasyPrint is missing (see solve._pdf): same layout, printed by the browser. #}
 {% if print_fallback %}
+{# Chrome and Edge print the page address, title and date in the page margins unless
+   there are none: the 1cm margin moves into the body, repeated on every page (clone).
+   WeasyPrint never adds them, so pdf.css keeps its real margin. #}
+<style>@media print { @page { margin: 0; } body { margin: 0; padding: 1cm; box-decoration-break: clone; -webkit-box-decoration-break: clone; } }</style>
 <p class="print-hint">В прозореца за печат изберете „Запази като PDF“ (Save as PDF).</p>
 <script>window.addEventListener("load", () => window.print());</script>
 {% endif %}

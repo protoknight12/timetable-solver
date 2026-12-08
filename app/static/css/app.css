@@ -45,9 +45,12 @@
 }
 
 @media print {
+  /* Chrome and Edge print the page address, title and date in the page margins.
+     With no page margin they have no room and leave them out; the 1cm margin moves
+     into the page content, repeated on every printed page (clone). */
   @page {
     size: A4 landscape;
-    margin: 1cm;
+    margin: 0;
   }
 
   /* Use the whole sheet: no centred container, no page padding. */
@@ -55,6 +58,12 @@
   .container {
     max-width: none !important;
     padding: 0 !important;
+  }
+
+  main.container {
+    padding: 1cm !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 
   main {

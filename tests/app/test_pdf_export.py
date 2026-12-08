@@ -1,5 +1,7 @@
 import os
+import re
 import sys
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -97,3 +99,24 @@ def test_missing_weasyprint_falls_back_to_browser_print(
     overview = client.get("/overview.pdf").get_data(as_text=True)
     # A4: the week is split, Monday-Wednesday and Thursday-Friday
     assert "Понеделник–Сряда" in overview and "Четвъртък–Петък" in overview
+
+
+NO_PAGE_MARGIN = re.compile(r"@page\s*\{[^}]*margin: 0;")
+
+
+def test_browser_printing_leaves_out_the_page_address(
+    make_client, migrated, monkeypatch, rendered_html
+):
+    """Chrome/Edge print the URL, title and date in the page margins unless there are
+    none: both browser paths drop the page margin, the WeasyPrint PDF keeps it."""
+    _solved()
+    css = (Path(migrated.static_folder) / "css" / "app.css").read_text("utf-8")
+    assert NO_PAGE_MARGIN.search(css)  # the "Печат" button on the pages
+    client = make_client("viewer")
+    if weasyprint:
+        rendered_html.clear()
+        client.get("/overview.pdf")
+        assert not NO_PAGE_MARGIN.search(rendered_html[0])
+    monkeypatch.setitem(sys.modules, "weasyprint", None)
+    for url in ("/timetable.pdf", "/overview.pdf"):
+        assert NO_PAGE_MARGIN.search(client.get(url).get_data(as_text=True))
