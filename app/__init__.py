@@ -18,14 +18,27 @@ migrate = Migrate()
 
 
 @event.listens_for(Engine, "connect")
-def _sqlite_foreign_keys(dbapi_connection, _record):
+def _sqlite_pragmas(dbapi_connection, _record):
+    if not isinstance(dbapi_connection, sqlite3.Connection):
+        return
     # SQLite ignores foreign keys (and ON DELETE CASCADE) unless asked.
-    if isinstance(dbapi_connection, sqlite3.Connection):
-        dbapi_connection.execute("PRAGMA foreign_keys=ON")
+    dbapi_connection.execute("PRAGMA foreign_keys=ON")
+    # Local installs run on a SQLite file with the solver in a thread of the web
+    # process. WAL lets pages read while a solve saves its lessons, and NORMAL
+    # sync skips most of the per-commit disk flushes (slow on Windows); a power
+    # cut can lose the last commit, never corrupt the file. In-memory databases
+    # (tests) ignore both.
+    dbapi_connection.execute("PRAGMA journal_mode=WAL")
+    dbapi_connection.execute("PRAGMA synchronous=NORMAL")
 
 
 def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
+    solve_inline = (os.environ.get("SOLVE_INLINE") or "").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
     app.config.from_mapping(
         # A random key per process is safe but logs everyone out on restart and
         # breaks with several gunicorn workers: production must set SECRET_KEY.
@@ -40,16 +53,19 @@ def create_app(config: dict | None = None) -> Flask:
         # Tests replace this with a callable(job_id, timeout_s); None means RQ.
         SOLVE_ENQUEUE=None,
         # Local dev without Redis/RQ: solve in a thread of the web process.
-        SOLVE_INLINE=(os.environ.get("SOLVE_INLINE") or "").lower()
-        in ("1", "true", "yes"),
+        SOLVE_INLINE=solve_inline,
         LOGIN_RATE_LIMIT="5 per minute",
         PUBLIC_RATE_LIMIT="60 per minute",  # per IP, /p/<token>
         API_RATE_LIMIT="120 per minute",  # per user or IP, /api/v1
         # Optional shared key for other systems: "Authorization: Bearer <API_TOKEN>".
         # Empty = only logged-in users (and public class links) can read the API.
         API_TOKEN=os.environ.get("API_TOKEN") or "",
-        # Redis in production; if it is down, fall back to per-process memory.
-        RATELIMIT_STORAGE_URI=os.environ.get("REDIS_URL") or "memory://",
+        # Redis on a server; if it is down, fall back to per-process memory. A local
+        # install (SOLVE_INLINE) is one process, so it never needs Redis: a REDIS_URL
+        # left in .env would only cost a failed connection attempt (~2 s on Windows).
+        RATELIMIT_STORAGE_URI="memory://"
+        if solve_inline
+        else os.environ.get("REDIS_URL") or "memory://",
         RATELIMIT_IN_MEMORY_FALLBACK_ENABLED=True,
         LLM_ENABLED=(os.environ.get("LLM_ENABLED") or "").lower()
         in ("1", "true", "yes"),
