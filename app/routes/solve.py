@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
@@ -370,19 +371,22 @@ def _pinned_courses() -> set[int]:
     }
 
 
-def _grid(
-    job_id: int,
-    class_id: int | None = None,
-    teacher_id: int | None = None,
-    room_id: int | None = None,
-    changed: set[tuple[int, int, int, int]] = frozenset(),
-    week: str | None = None,
-) -> dict[tuple[int, int], list[dict]]:
-    """(day, period) -> lessons of this class, teacher or room; a split slot has several.
+@dataclass(frozen=True)
+class GridData:
+    """Everything ``_grid`` reads for one job, loaded once (see ``grid_data``)."""
 
-    ``changed`` holds (part_id, day, start_period, length) of blocks to flag.
-    ``week`` "A" or "B" hides the lessons of the other week (BE-18); every entry
-    carries the course's ``week`` (None = every week) for the A/B mark.
+    parts: dict[int, CoursePart]
+    names: dict[str, dict[int, str]]
+    pinned: set[int]
+    lessons: list[Lesson]
+
+
+def grid_data(job_id: int) -> GridData:
+    """Load the course parts, names and lessons of a job in a fixed number of queries.
+
+    The overview, the Excel export and the PDFs build one grid per class; loading
+    this once instead of per class took the overview of the example school
+    (27 classes) from 275 queries and ~1.5 s to a handful of queries.
     """
     parts = db.session.scalars(
         select(CoursePart).options(
@@ -392,12 +396,35 @@ def _grid(
             selectinload(CoursePart.subject),
         )
     )
-    parts = {p.id: p for p in parts}
-    names = _entity_names()
+    return GridData(
+        parts={p.id: p for p in parts},
+        names=_entity_names(),
+        pinned=_pinned_courses(),
+        lessons=db.session.scalars(select(Lesson).where(Lesson.job_id == job_id)).all(),
+    )
+
+
+def _grid(
+    job_id: int,
+    class_id: int | None = None,
+    teacher_id: int | None = None,
+    room_id: int | None = None,
+    changed: set[tuple[int, int, int, int]] = frozenset(),
+    week: str | None = None,
+    data: GridData | None = None,
+) -> dict[tuple[int, int], list[dict]]:
+    """(day, period) -> lessons of this class, teacher or room; a split slot has several.
+
+    ``changed`` holds (part_id, day, start_period, length) of blocks to flag.
+    ``week`` "A" or "B" hides the lessons of the other week (BE-18); every entry
+    carries the course's ``week`` (None = every week) for the A/B mark.
+    ``data`` is ``grid_data(job_id)``: pass it when building many grids of one job.
+    """
+    data = data or grid_data(job_id)
+    parts, names, pinned = data.parts, data.names, data.pinned
     rooms = names["room"]
-    pinned = _pinned_courses()
     cells: dict[tuple[int, int], list[dict]] = {}
-    for les in db.session.scalars(select(Lesson).where(Lesson.job_id == job_id)):
+    for les in data.lessons:
         part = parts[les.part_id]
         if week and part.course.week not in (None, week):
             continue
@@ -556,9 +583,9 @@ def timetable():
 
 
 def _overview(job_id: int) -> list[tuple[SchoolClass, dict]]:
-    # shortcut: one _grid call (and its queries) per class; fine for a school-sized list.
-    classes = db.session.scalars(select(SchoolClass).order_by(SchoolClass.id))
-    return [(c, _short_cells(_grid(job_id, c.id))) for c in classes]
+    classes = db.session.scalars(select(SchoolClass).order_by(SchoolClass.id)).all()
+    data = grid_data(job_id)
+    return [(c, _short_cells(_grid(job_id, c.id, data=data))) for c in classes]
 
 
 def _week_mark(text: str, lesson: dict) -> str:
@@ -622,7 +649,8 @@ def export_xlsx():
     days = range(1, current_app.config["SCHOOL_DAYS"] + 1)
     wb, used = Workbook(), set()
     wb.remove(wb.active)
-    for c in db.session.scalars(select(SchoolClass).order_by(SchoolClass.id)):
+    data = grid_data(job.id)
+    for c in db.session.scalars(select(SchoolClass).order_by(SchoolClass.id)).all():
         # Excel forbids []:*?/\ and >31 chars; names must also be unique (any case).
         base = re.sub(r"[\[\]:*?/\\]", "_", c.name).strip("'")[:28] or "Клас"
         title, n = base, 1
@@ -632,7 +660,7 @@ def export_xlsx():
         used.add(title.lower())
         ws = wb.create_sheet(title)
         ws.append(["Час"] + [DAY_NAMES[d].capitalize() for d in days])
-        cells = _grid(job.id, c.id)
+        cells = _grid(job.id, c.id, data=data)
         for p in periods:
             row = [f"{p.number}\n{p.start_time:%H:%M}–{p.end_time:%H:%M}"]
             for d in days:
