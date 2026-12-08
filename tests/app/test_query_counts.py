@@ -32,9 +32,11 @@ def count_queries():
 
 @pytest.mark.parametrize(
     "path",
-    ["/overview", "/timetable.xlsx"],
+    ["/overview", "/timetable.xlsx", "/data/courses/", "/data/import/export.xlsx"],
 )
-def test_school_wide_pages_use_a_bounded_number_of_queries(make_client, migrated, path):
+def test_school_wide_pages_use_a_bounded_number_of_queries(
+    make_client, migrated, path
+):
     _solved("demo_school.json")
     client = make_client("admin")
     with count_queries() as seen:

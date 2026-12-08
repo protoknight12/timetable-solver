@@ -27,6 +27,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import selectinload
 from werkzeug.datastructures import MultiDict
 
 from app import models as m
@@ -713,7 +714,11 @@ def build_workbook(with_data: bool) -> Workbook:
                 _yes_no(x.requires_computers),
                 f"{SEP} ".join(r.name for r in x.rooms),
             ]
-            for x in s(select(m.Subject).order_by(m.Subject.id))
+            for x in s(
+                select(m.Subject)
+                .options(selectinload(m.Subject.rooms))
+                .order_by(m.Subject.id)
+            )
         ]
         rows[ROOMS] = [
             [
@@ -725,7 +730,16 @@ def build_workbook(with_data: bool) -> Workbook:
             ]
             for x in s(select(m.Room).order_by(m.Room.id))
         ]
-        for c in s(select(m.SchoolClass).order_by(m.SchoolClass.id)):
+        # Eager loads: the export walked every relationship row by row (~1,700 queries).
+        classes = s(
+            select(m.SchoolClass)
+            .options(
+                selectinload(m.SchoolClass.class_teacher),
+                selectinload(m.SchoolClass.groups),
+            )
+            .order_by(m.SchoolClass.id)
+        )
+        for c in classes:
             teacher = c.class_teacher.name if c.class_teacher else ""
             rows[CLASSES].append(
                 [c.name, c.grade or "", teacher, c.student_count or ""]
@@ -740,7 +754,19 @@ def build_workbook(with_data: bool) -> Workbook:
             for p in s(select(m.Period).order_by(m.Period.number))
         ]
         room_names = {r.id: r.name for r in s(select(m.Room))}
-        for c in s(select(m.Course).order_by(m.Course.id)):
+        part = selectinload(m.Course.parts)
+        courses = s(
+            select(m.Course)
+            .options(
+                part.selectinload(m.CoursePart.subject),
+                part.selectinload(m.CoursePart.teachers),
+                part.selectinload(m.CoursePart.groups).selectinload(
+                    m.StudentGroup.school_class
+                ),
+            )
+            .order_by(m.Course.id)
+        )
+        for c in courses:
             head = [
                 c.id,
                 c.label,

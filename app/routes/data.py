@@ -27,6 +27,7 @@ from flask_login import login_required
 from markupsafe import Markup
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 
 from app.auth import admin_required
 from app.forms import (
@@ -194,6 +195,8 @@ class Entity:
     # Creating goes straight to the edit page (a new course still needs parts).
     edit_after_create: bool = False
     created_hint: str = ""
+    # Loader options for the list page, so its columns do not query once per row.
+    load: tuple = ()
 
     def url(self, action: str, **values) -> str:
         return url_for(f"data.{self.key}_{action}", **values)
@@ -311,6 +314,14 @@ ENTITIES = (
         note=course_note,
         edit_after_create=True,
         created_hint=" Добавете частите му по-долу.",
+        # The subject and group columns walk every part: ~1,000 queries on the
+        # example school without this, 5 with it.
+        load=(
+            selectinload(Course.parts).selectinload(CoursePart.subject),
+            selectinload(Course.parts)
+            .selectinload(CoursePart.groups)
+            .selectinload(StudentGroup.school_class),
+        ),
     ),
     Entity(
         "teachers",
@@ -440,7 +451,9 @@ def _save() -> bool:
 def register(e: Entity) -> None:
     @login_required
     def list_view():
-        items = db.session.scalars(select(e.model).order_by(*e.order)).all()
+        items = db.session.scalars(
+            select(e.model).options(*e.load).order_by(*e.order)
+        ).all()
         return render_template("data/list.html", e=e, items=items, active=e.key)
 
     @admin_required
