@@ -27,6 +27,7 @@ from rq import Queue
 from sqlalchemy import DateTime, func, select, type_coerce, update
 from sqlalchemy.orm import selectinload
 
+from app import settings
 from app.auth import admin_required, limiter
 from app.constraint_forms import DAY_NAMES
 from app.history import diff_lessons, how_made
@@ -130,7 +131,7 @@ def _job_is_running() -> bool:
     ).all()
     fresh = False
     for stale in active:
-        limit = stale.time_limit_s or current_app.config["SOLVER_TIME_LIMIT_S"]
+        limit = stale.time_limit_s or settings.solver_time_limit()
         if (db_now - stale.created_at).total_seconds() > limit + TIMEOUT_MARGIN_S + 60:
             stale.status, stale.finished_at = "failed", func.now()
             stale.error = "Изчислението беше прекъснато. Стартирайте го отново."
@@ -142,7 +143,7 @@ def _job_is_running() -> bool:
 
 def _launch_job(previous: SolveJob | None = None) -> SolveJob:
     """Create a queued job and hand it to the queue; a failed hand-off fails the job."""
-    limit = current_app.config["SOLVER_TIME_LIMIT_S"]
+    limit = settings.solver_time_limit()
     job = SolveJob(
         status="queued",
         time_limit_s=limit,

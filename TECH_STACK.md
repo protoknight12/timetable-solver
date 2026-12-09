@@ -222,7 +222,7 @@ Extra type added with the data model: `fixed_slot` pins every block of a Course,
 
 - Decision variables: one start variable per Course block (day + start period), plus room assignment per part where needed. Implemented in `solver/` (BE-06, BE-07).
 - Hard constraints as CP-SAT constraints; soft constraints as weighted penalty terms in a minimized objective.
-- Default time limit: 60 s (`SOLVER_TIME_LIMIT_S`, the real app default); configurable per job. The TEAM-02 issue proposed 30 s; we keep 60 s. The demo school solves in ~3 s, so the limit only matters for bigger schools.
+- Default time limit: 120 s (`SOLVER_TIME_LIMIT_S`, the real app default; an admin can override it on the Настройки page, saved in instance/settings.json); configurable per job. The TEAM-02 issue proposed 30 s; raised from 60 s to 120 s after local use (09.12.2026). The demo school solves in ~3 s, so the limit only matters for bigger schools.
 - Return: status (`OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `UNKNOWN`), lessons, objective value, solve time.
 - **Infeasible results must be explained.** Attach an assumption literal to each user constraint and use CP-SAT's `sufficient_assumptions_for_infeasibility()` to report which constraints conflict.
 - Input and output are plain dataclasses or dicts. No DB access.
@@ -267,7 +267,7 @@ REDIS_URL=redis://redis:6379/0
 ANTHROPIC_API_KEY=
 LLM_MODEL=
 LLM_ENABLED=true
-SOLVER_TIME_LIMIT_S=60
+SOLVER_TIME_LIMIT_S=120
 ```
 
 - Never commit `.env`, API keys, real names or real school data.
@@ -343,5 +343,5 @@ SOLVER_TIME_LIMIT_S=60
    **[DECIDE]** Contract v2 (`StudentGroup.split`, PR #49) and the same-day block rule (PR #48, gap rule dropped in #55) were added on 14.11 and still need Hristian's explicit OK.
 3. CSS framework: **Bootstrap 5.3**, served locally from `app/static/vendor/`. Already in use, built-in dark mode, no build step.
 4. HTMX: **v2**, served locally from `app/static/vendor/`. Already in use, no JS build.
-5. Solver time limit: **60 s** (`SOLVER_TIME_LIMIT_S`, the app default; the issue's 30 s proposal was not adopted). Demo school solves in ~3 s.
+5. Solver time limit: **120 s** (was 60 s) (`SOLVER_TIME_LIMIT_S`, the app default; the issue's 30 s proposal was not adopted). Demo school solves in ~3 s.
 6. Hosting: **online on a VPS** (Hetzner, Ubuntu 24.04, Docker Compose + Caddy), public HTTPS URL required by the rules, plus an offline laptop copy and a recorded video as backup. Deploy pending the VPS (`be-02-deploy`).

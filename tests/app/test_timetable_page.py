@@ -276,7 +276,7 @@ def test_a_timeout_is_not_reported_as_an_impossible_timetable(make_client, migra
     db.session.commit()
     html = make_client("admin").get("/timetable").get_data(as_text=True)
     assert "Времето за търсене не стигна" in html and "30 секунди" in html
-    assert "SOLVER_TIME_LIMIT_S" in html
+    assert "/admin/settings/" in html
     assert "Причината не е ясна" not in html
     assert "твърди изисквания" not in html
     assert f"/jobs/{job.id}/relax" not in html

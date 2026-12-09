@@ -47,7 +47,7 @@ def create_app(config: dict | None = None) -> Flask:
         SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL") or "sqlite://",
         SCHOOL_DAYS=5,
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,  # import upload cap (FE-13); 413 page
-        SOLVER_TIME_LIMIT_S=int(os.environ.get("SOLVER_TIME_LIMIT_S") or 60),
+        SOLVER_TIME_LIMIT_S=int(os.environ.get("SOLVER_TIME_LIMIT_S") or 120),
         SOLVE_RATE_LIMIT="5 per minute",
         REDIS_URL=os.environ.get("REDIS_URL") or "redis://localhost:6379/0",
         # Tests replace this with a callable(job_id, timeout_s); None means RQ.
@@ -109,6 +109,7 @@ def create_app(config: dict | None = None) -> Flask:
     from app.routes.importing import bp as importing_bp
     from app.routes.llm_usage import bp as llm_usage_bp
     from app.routes.public import bp as public_bp
+    from app.routes.settings import bp as settings_bp
     from app.routes.solve import bp as solve_bp
     from app.routes.users import bp as users_bp
     from app.routes.workload import bp as workload_bp
@@ -123,5 +124,6 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(workload_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(llm_usage_bp)
+    app.register_blueprint(settings_bp)
 
     return app

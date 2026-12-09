@@ -26,6 +26,10 @@ def app():
             "TESTING": True,
             "WTF_CSRF_ENABLED": False,  # test_auth.py turns it back on where it matters
             "LOGIN_RATE_LIMIT": "1000 per minute",
+            # Keep tests away from the developer's instance/ files.
+            "SETTINGS_FILE": os.devnull,
+            "LLM_USAGE_FILE": os.devnull,
+            "LLM_BUDGET_FILE": os.devnull,
             "SQLALCHEMY_DATABASE_URI": os.environ.get("TEST_DATABASE_URL")
             or "sqlite://",
         }
