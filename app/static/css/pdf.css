@@ -58,7 +58,7 @@ table:not(.overview) tbody tr {
 
 .lessons {
   display: flex;
-  height: 100%;
+  min-height: 100%; /* not height: see app.css .lesson-stack (Firefox) */
 }
 
 .lesson {

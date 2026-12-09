@@ -191,7 +191,10 @@
 
 /* Lessons are solid blocks that fill their cell, like a printed school timetable:
    no gaps or rounded corners; groups of one period sit side by side. The 1px height
-   lets the block stretch to the row height (a percentage of an auto-height cell). */
+   lets the block stretch to the row height in Chrome. It is a min-height, not a
+   height: Firefox resolves the percentage against the 1px and a fixed height made
+   the text spill under the next row. A cell with one lesson also carries the
+   subject colour itself, so it is filled in every browser. */
 .timetable-grid td[data-day],
 .overview-grid td[data-day] {
   padding: 0;
@@ -201,7 +204,7 @@
 .lesson-stack {
   display: flex;
   flex-wrap: wrap;
-  height: 100%;
+  min-height: 100%;
 }
 
 .lesson-stack > * {

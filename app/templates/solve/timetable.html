@@ -113,7 +113,8 @@
                 <tr>
                   <th scope="row" class="text-nowrap">{{ p.number }}<br><small class="text-body-secondary fw-normal">{{ p.start_time.strftime('%H:%M') }}–{{ p.end_time.strftime('%H:%M') }}</small></th>
                   {% for d in days %}
-                    <td data-day="{{ d }}" data-period="{{ p.number }}">
+                    {% set here = cells.get((d, p.number), []) %}
+                    <td data-day="{{ d }}" data-period="{{ p.number }}"{% if here|length == 1 %} class="subject-{{ here[0].subject_id }}"{% endif %}>
                       <div class="lesson-stack">
                       {% for l in cells.get((d, p.number), []) %}
                         <div class="timetable-lesson subject-{{ l.subject_id }}"{% if current_user.role == 'admin' %} draggable="true" data-move-url="{{ url_for('solve.move', lesson_id=l.lesson_id) }}"{% endif %}>

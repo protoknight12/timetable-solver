@@ -30,7 +30,8 @@
         <tr>
           <th scope="row" class="text-nowrap">{{ c.name }}</th>
           {% for d in days %}{% for p in periods %}
-            <td data-day="{{ d }}" data-period="{{ p.number }}">
+            {% set here = cells.get((d, p.number), []) %}
+            <td data-day="{{ d }}" data-period="{{ p.number }}"{% if here|length == 1 %} class="subject-{{ here[0].subject_id }}"{% endif %}>
               <div class="lesson-stack">
               {% for l in cells.get((d, p.number), []) %}
                 <div class="p-1 subject-{{ l.subject_id }}" title="{{ l.subject_full }}">

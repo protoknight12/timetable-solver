@@ -40,3 +40,17 @@ def test_print_views_use_solid_blocks_and_merge_double_lessons(make_client, migr
     # the demo school has double lessons: one block covers both periods
     assert any("rowspan=" in html for html in pages[1:])
     assert "colspan=" in pages[0].split("<tbody>", 1)[1]
+
+
+def test_single_lesson_cells_carry_the_subject_colour():
+    """Firefox does not stretch a block to the cell; the cell itself is coloured."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "app"
+    for name in ("timetable.html", "overview.html", "pdf.html", "pdf_overview.html"):
+        html = (root / "templates" / "solve" / name).read_text("utf-8")
+        assert 'here|length == 1 %} class="subject-{{ here[0].subject_id }}"' in html, name
+    for css in ("css/app.css", "css/pdf.css"):
+        text = (root / "static" / css).read_text("utf-8")
+        assert not re.search(r"\.(lesson-stack|lessons) \{[^}]*(?<![-\w])height: 100%", text), css

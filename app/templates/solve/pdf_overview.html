@@ -31,7 +31,8 @@
         {% for d in chunk %}{% for p in periods %}
           {% set n = span[(d, p.number)] %}
           {% if n %}
-          <td{% if n > 1 %} colspan="{{ n }}"{% endif %}>
+          {% set here = cells.get((d, p.number), []) %}
+          <td{% if n > 1 %} colspan="{{ n }}"{% endif %}{% if here|length == 1 %} class="subject-{{ here[0].subject_id }}"{% endif %}>
             <div class="lessons">
             {% for l in cells.get((d, p.number), []) %}
               <div class="lesson subject-{{ l.subject_id }}" title="{{ l.subject_full }}">
