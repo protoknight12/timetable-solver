@@ -18,18 +18,25 @@
     </tr>
   </thead>
   <tbody>
+    {% set span = spans(cells, days, periods) %}
     {% for p in periods %}
       <tr>
         <th>{{ p.number }}<br><small>{{ p.start_time.strftime('%H:%M') }}–{{ p.end_time.strftime('%H:%M') }}</small></th>
         {% for d in days %}
-          <td>
+          {% set n = span[(d, p.number)] %}
+          {% if n %}
+          <td{% if n > 1 %} rowspan="{{ n }}"{% endif %}>
+            <div class="lessons">
             {% for l in cells.get((d, p.number), []) %}
-              <div class="subject-{{ l.subject_id }}">
-                <strong>{{ l.subject }}{% if l.week %} (седмица {{ l.week }}){% endif %}</strong><br>
-                <small>{{ l.teachers }}{% if l.room %} · {{ l.room }}{% endif %}{% if l.group %} · {{ l.group }}{% endif %}</small>
+              <div class="lesson subject-{{ l.subject_id }}">
+                {% if l.group %}<span class="group">{{ l.group }}</span>{% endif %}
+                <strong class="subject">{{ l.subject }}{% if l.week %} (седмица {{ l.week }}){% endif %}</strong>
+                <span class="meta"><span>{{ l.teachers }}</span><span>{{ l.room }}</span></span>
               </div>
             {% endfor %}
+            </div>
           </td>
+          {% endif %}
         {% endfor %}
       </tr>
     {% endfor %}

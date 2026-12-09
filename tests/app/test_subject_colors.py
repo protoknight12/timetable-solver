@@ -111,7 +111,7 @@ def test_timetable_cells_carry_subject_class_style_and_short_name(
     html = client.get("/timetable").text
     assert html.count("<style>") == 1
     assert f".subject-{first.id}{{background-color:#112233;color:#ffffff}}" in html
-    assert f"subject-{first.id} " in html and "Крат" in html
+    assert f'subject-{first.id}"' in html and "Крат" in html
     # The teacher view shares the grid.
     teacher = db.session.scalars(select(m.Teacher)).first()
     assert "subject-" in client.get(f"/timetable?teacher={teacher.id}").text
@@ -123,7 +123,7 @@ def test_split_cell_lines_each_get_their_own_class(make_client, migrated):
     for c in db.session.scalars(select(m.SchoolClass)):
         html = client.get(f"/timetable?class={c.id}").text
         if html.count("subject-") > 0:
-            assert 'class="timetable-lesson border rounded subject-' in html
+            assert 'class="timetable-lesson subject-' in html
             return
     raise AssertionError("no lesson cells")
 

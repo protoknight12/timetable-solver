@@ -25,16 +25,22 @@
   </thead>
   <tbody>
     {% for c, cells in rows %}
+      {% set span = spans(cells, chunk, periods) %}
       <tr>
         <th>{{ c.name }}</th>
         {% for d in chunk %}{% for p in periods %}
-          <td>
+          {% set n = span[(d, p.number)] %}
+          {% if n %}
+          <td{% if n > 1 %} colspan="{{ n }}"{% endif %}>
+            <div class="lessons">
             {% for l in cells.get((d, p.number), []) %}
-              <div class="subject-{{ l.subject_id }}" title="{{ l.subject_full }}">
-                <strong><span class="subj">{{ l.subject }}</span>{% if l.group %} <span class="subj">({{ l.group }})</span>{% endif %}</strong><br><span class="teachers">{{ l.teachers_short }}</span>
+              <div class="lesson subject-{{ l.subject_id }}" title="{{ l.subject_full }}">
+                <strong><span class="subj">{{ l.subject }}</span>{% if l.group %} <span class="subj">({{ l.group }})</span>{% endif %}</strong><span class="teachers">{{ l.teachers_short }}</span>
               </div>
             {% endfor %}
+            </div>
           </td>
+          {% endif %}
         {% endfor %}{% endfor %}
       </tr>
     {% endfor %}

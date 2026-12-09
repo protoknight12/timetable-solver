@@ -727,6 +727,28 @@ def export_xlsx():
     )
 
 
+def lesson_spans(cells: dict, days, periods) -> dict[tuple[int, int], int]:
+    """(day, period) -> how many periods its block covers on a printout; 0 = covered.
+
+    A double (or longer) lesson is one entry repeated in consecutive periods: the
+    printout draws it as one tall block (one wide block in the overview), like the
+    school's own timetable. Cells merge only when they hold exactly the same lessons.
+    """
+    numbers = [p.number for p in periods]
+    spans: dict[tuple[int, int], int] = {}
+    for d in days:
+        keys = [tuple(l["lesson_id"] for l in cells.get((d, n), [])) for n in numbers]
+        i = 0
+        while i < len(numbers):
+            j = i + 1
+            while keys[i] and j < len(numbers) and keys[j] == keys[i]:
+                spans[(d, numbers[j])] = 0
+                j += 1
+            spans[(d, numbers[i])] = j - i
+            i = j
+    return spans
+
+
 def _pdf(template: str, download_name: str, back: dict, **ctx):
     """Render a standalone print template to an A4 landscape PDF (FE-18).
 
@@ -741,6 +763,7 @@ def _pdf(template: str, download_name: str, back: dict, **ctx):
         periods=db.session.scalars(select(Period).order_by(Period.number)).all(),
         subject_styles=subject_css(db.session.scalars(select(Subject))),
         doc_title=f"{download_name}-{job.id}",  # the browser's default file name
+        spans=lesson_spans,
     )
     css_path = Path(current_app.static_folder) / "css" / "pdf.css"
 

@@ -31,12 +31,14 @@
           <th scope="row" class="text-nowrap">{{ c.name }}</th>
           {% for d in days %}{% for p in periods %}
             <td data-day="{{ d }}" data-period="{{ p.number }}">
+              <div class="lesson-stack">
               {% for l in cells.get((d, p.number), []) %}
-                <div class="rounded p-1 subject-{{ l.subject_id }} {% if not loop.last %}mb-1{% endif %}" title="{{ l.subject_full }}">
+                <div class="p-1 subject-{{ l.subject_id }}" title="{{ l.subject_full }}">
                   <div class="fw-semibold subj">{{ l.subject }}{% if l.group %} ({{ l.group }}){% endif %}</div>
                   <div>{{ l.teachers_short }}</div>
                 </div>
               {% endfor %}
+              </div>
             </td>
           {% endfor %}{% endfor %}
         </tr>

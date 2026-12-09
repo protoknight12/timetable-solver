@@ -42,10 +42,67 @@ th small {
   font-weight: normal;
 }
 
-td div {
-  padding: 2pt;
-  margin-bottom: 2pt;
-  border-radius: 2pt;
+/* Lessons are solid blocks filling the cell, like the school's printed timetable:
+   group top right, subject in the middle, teacher bottom left, room bottom right.
+   Groups of one period sit side by side. td height 1px lets the block stretch to
+   the row (and rowspan) height. */
+td {
+  padding: 0;
+  height: 1px;
+}
+
+/* Even rows, so an empty period still looks like a period. */
+table:not(.overview) tbody tr {
+  height: 1.45cm;
+}
+
+.lessons {
+  display: flex;
+  height: 100%;
+}
+
+.lesson {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2pt 3pt;
+}
+
+.lesson + .lesson {
+  border-left: 0.5pt solid #666;
+}
+
+.lesson .group {
+  font-size: 6.5pt;
+  text-align: right;
+}
+
+.lesson .subject {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 10pt;
+}
+
+.lesson .meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 4pt;
+  font-size: 7pt;
+}
+
+/* Several groups in one period: narrower blocks, smaller subject. */
+.lesson:not(:only-child) .subject {
+  font-size: 8pt;
+}
+
+.lesson .meta > :last-child {
+  font-weight: bold;
+  text-align: right;
 }
 
 tr {
@@ -74,9 +131,22 @@ thead {
   hyphens: none;
 }
 
-.overview td div {
+.overview td {
+  padding: 0;
+}
+
+/* Overview columns are narrow: groups of one period stack instead. */
+.overview .lessons {
+  flex-direction: column;
+}
+
+.overview .lesson {
   padding: 1pt;
-  margin-bottom: 1pt;
+}
+
+.overview .lesson + .lesson {
+  border-left: 0;
+  border-top: 0.5pt solid #666;
 }
 
 .overview .subj {
