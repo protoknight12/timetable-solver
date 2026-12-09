@@ -11,7 +11,7 @@
 {# A4 landscape: 35 period columns do not fit one sheet, so the week is split
    (Monday–Wednesday, Thursday–Friday); the header row repeats on every page. #}
 {% for chunk in days|list|batch(3) %}
-<section class="overview-part">
+<section class="overview-part fit-page">
 <h1>{{ title }}: {{ day_names[chunk[0]] }}–{{ day_names[chunk[-1]] }}</h1>
 <table class="overview">
   <thead>

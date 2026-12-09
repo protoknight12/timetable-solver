@@ -93,7 +93,8 @@ def test_missing_weasyprint_falls_back_to_browser_print(
         resp = client.get(url)
         assert resp.status_code == 200 and resp.mimetype == "text/html"
         html = resp.get_data(as_text=True)
-        assert "window.print()" in html and "Запази като PDF" in html
+        assert "js/fit-page.js" in html and "Запази като PDF" in html
+        assert "fit-page" in html
         assert '"DejaVu Sans"' in html  # pdf.css inlined, not HTML-escaped
         assert name in html
     overview = client.get("/overview.pdf").get_data(as_text=True)
@@ -120,3 +121,22 @@ def test_browser_printing_leaves_out_the_page_address(
     monkeypatch.setitem(sys.modules, "weasyprint", None)
     for url in ("/timetable.pdf", "/overview.pdf"):
         assert NO_PAGE_MARGIN.search(client.get(url).get_data(as_text=True))
+
+
+def test_print_buttons_open_the_fitted_print_view(make_client, migrated):
+    """ "Печат" always opens the browser print view (even with WeasyPrint), where
+    fit-page.js shrinks each timetable to one A4 sheet."""
+    _solved()
+    client = make_client("viewer")
+    page = client.get("/timetable").get_data(as_text=True)
+    overview = client.get("/overview").get_data(as_text=True)
+    for html, route in ((page, "/timetable.pdf?"), (overview, "/overview.pdf?")):
+        link = re.search(
+            r'href="([^"]+)"[^>]*><i class="bi bi-printer"></i> Печат', html
+        )
+        assert link and link[1].startswith(route) and "print=1" in link[1]
+        resp = client.get(link[1].replace("&amp;", "&"))
+        assert resp.mimetype == "text/html"
+        printed = resp.get_data(as_text=True)
+        assert "js/fit-page.js" in printed and "fit-page" in printed
+    assert client.get("/static/js/fit-page.js").status_code == 200

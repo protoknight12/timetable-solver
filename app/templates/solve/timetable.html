@@ -95,7 +95,7 @@
             <a href="{{ url_for('solve.overview', job=job.id) }}" class="btn btn-outline-secondary"><i class="bi bi-grid-3x3"></i> Общ разпис</a>
           </div>
           <div class="col-auto">
-            <button type="button" class="btn btn-outline-secondary" id="print-button"><i class="bi bi-printer"></i> Печат</button>
+            <a href="{{ url_for('solve.timetable_pdf', job=job.id, week=week, print=1, **back) }}" class="btn btn-outline-secondary" target="_blank"><i class="bi bi-printer"></i> Печат</a>
           </div>
         </form>
         <h1 class="print-title d-none d-print-block">{{ 'Учител ' ~ teacher.name if teacher else 'Стая ' ~ room.name if room else 'Клас ' ~ current.name if current else 'Разписание' }}{% if week %}, седмица {{ week }}{% endif %}</h1>
@@ -191,4 +191,4 @@
   {% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if current_user.role == 'admin' %}<script src="{{ url_for('static', filename='js/move.js') }}"></script>{% endif %}<script src="{{ url_for('static', filename='js/print.js') }}"></script>{% endblock %}
+{% block scripts %}{% if current_user.role == 'admin' %}<script src="{{ url_for('static', filename='js/move.js') }}"></script>{% endif %}{% endblock %}

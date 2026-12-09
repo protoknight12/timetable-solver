@@ -743,13 +743,19 @@ def _pdf(template: str, download_name: str, back: dict, **ctx):
         doc_title=f"{download_name}-{job.id}",  # the browser's default file name
     )
     css_path = Path(current_app.static_folder) / "css" / "pdf.css"
+
+    def print_view():
+        return render_template(
+            template, print_fallback=True, pdf_css=css_path.read_text("utf-8"), **ctx
+        )
+
+    if request.args.get("print"):  # the "Печат" buttons: always the browser's dialog
+        return print_view()
     try:  # lazy: Windows dev machines without GTK cannot import it
         from weasyprint import CSS, HTML
     except (ImportError, OSError):
         current_app.logger.info("WeasyPrint unavailable: browser print fallback")
-        return render_template(
-            template, print_fallback=True, pdf_css=css_path.read_text("utf-8"), **ctx
-        )
+        return print_view()
     html = render_template(template, **ctx)
     pdf = HTML(string=html).write_pdf(stylesheets=[CSS(filename=str(css_path))])
     return send_file(
