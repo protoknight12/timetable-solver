@@ -1,5 +1,6 @@
 """Printed timetables draw lessons as solid blocks; a double lesson is one tall block."""
 
+import re
 from types import SimpleNamespace
 
 from app.routes.solve import lesson_spans
@@ -38,19 +39,34 @@ def test_print_views_use_solid_blocks_and_merge_double_lessons(make_client, migr
         pages.append(client.get(f"/timetable.pdf?class={class_id}&print=1").text)
     assert all('class="lesson subject-' in html for html in pages)
     # the demo school has double lessons: one block covers both periods
-    assert any("rowspan=" in html for html in pages[1:])
-    assert "colspan=" in pages[0].split("<tbody>", 1)[1]
+    assert any(" rs-2" in html for html in pages[1:])
+    assert " cs-2" in pages[0]
 
 
 def test_single_lesson_cells_carry_the_subject_colour():
-    """Firefox does not stretch a block to the cell; the cell itself is coloured."""
+    """Firefox does not stretch a block to a table cell; the cell itself is coloured."""
     import re
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2] / "app"
-    for name in ("timetable.html", "overview.html", "pdf.html", "pdf_overview.html"):
+    for name in ("timetable.html", "overview.html"):
         html = (root / "templates" / "solve" / name).read_text("utf-8")
-        assert 'here|length == 1 %} class="subject-{{ here[0].subject_id }}"' in html, name
-    for css in ("css/app.css", "css/pdf.css"):
-        text = (root / "static" / css).read_text("utf-8")
-        assert not re.search(r"\.(lesson-stack|lessons) \{[^}]*(?<![-\w])height: 100%", text), css
+        assert 'here|length == 1 %} class="subject-{{ here[0].subject_id }}"' in html, (
+            name
+        )
+    text = (root / "static" / "css" / "app.css").read_text("utf-8")
+    assert not re.search(r"\.lesson-stack \{[^}]*(?<![-\w])height: 100%", text)
+
+
+def test_print_views_are_grids_with_every_period_drawn(make_client, migrated):
+    """Printouts are CSS grids: a spanning cell fills its rows in every browser and
+    the cells after the last lesson are still separate, outlined periods."""
+    _solved("demo_school.json")
+    client = make_client("viewer")
+    html = client.get("/timetable.pdf?class=1&print=1").text
+    assert "<table" not in html and 'class="tt"' in html
+    body = html.split('class="tt"', 1)[1]
+    periods = body.count('class="hd period"')
+    cells = body.count('<div class="cell')
+    spanned = sum(int(n) - 1 for n in re.findall(r"rs-(\d+)", body))
+    assert cells + spanned == periods * 5  # every (day, period) covered exactly once

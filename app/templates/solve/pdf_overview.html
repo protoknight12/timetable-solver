@@ -13,40 +13,27 @@
 {% for chunk in days|list|batch(3) %}
 <section class="overview-part fit-page">
 <h1>{{ title }}: {{ day_names[chunk[0]] }}–{{ day_names[chunk[-1]] }}</h1>
-<table class="overview">
-  <thead>
-    <tr>
-      <th rowspan="2">Клас</th>
-      {% for d in chunk %}<th colspan="{{ periods|length }}">{{ day_names[d] }}</th>{% endfor %}
-    </tr>
-    <tr>
-      {% for d in chunk %}{% for p in periods %}<th>{{ p.number }}</th>{% endfor %}{% endfor %}
-    </tr>
-  </thead>
-  <tbody>
-    {% for c, cells in rows %}
-      {% set span = spans(cells, chunk, periods) %}
-      <tr>
-        <th>{{ c.name }}</th>
-        {% for d in chunk %}{% for p in periods %}
-          {% set n = span[(d, p.number)] %}
-          {% if n %}
-          {% set here = cells.get((d, p.number), []) %}
-          <td{% if n > 1 %} colspan="{{ n }}"{% endif %}{% if here|length == 1 %} class="subject-{{ here[0].subject_id }}"{% endif %}>
-            <div class="lessons">
-            {% for l in cells.get((d, p.number), []) %}
-              <div class="lesson subject-{{ l.subject_id }}" title="{{ l.subject_full }}">
-                <strong><span class="subj">{{ l.subject }}</span>{% if l.group %} <span class="subj">({{ l.group }})</span>{% endif %}</strong><span class="teachers">{{ l.teachers_short }}</span>
-              </div>
-            {% endfor %}
-            </div>
-          </td>
-          {% endif %}
-        {% endfor %}{% endfor %}
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+<div class="tt overview" style="grid-template-columns: 0.9cm repeat({{ chunk|length * periods|length }}, 1fr)">
+  <div class="hd rs-2">Клас</div>
+  {% for d in chunk %}<div class="hd cs-{{ periods|length }}">{{ day_names[d] }}</div>{% endfor %}
+  {% for d in chunk %}{% for p in periods %}<div class="hd">{{ p.number }}</div>{% endfor %}{% endfor %}
+  {% for c, cells in rows %}
+    {% set span = spans(cells, chunk, periods) %}
+    <div class="hd name">{{ c.name }}</div>
+    {% for d in chunk %}{% for p in periods %}
+      {% set n = span[(d, p.number)] %}
+      {% if n %}
+      <div class="cell{% if n > 1 %} cs-{{ n }}{% endif %}">
+        {% for l in cells.get((d, p.number), []) %}
+          <div class="lesson subject-{{ l.subject_id }}" title="{{ l.subject_full }}">
+            <strong><span class="subj">{{ l.subject }}</span>{% if l.group %} <span class="subj">({{ l.group }})</span>{% endif %}</strong><span class="teachers">{{ l.teachers_short }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endfor %}{% endfor %}
+  {% endfor %}
+</div>
 </section>
 {% endfor %}
 </body>

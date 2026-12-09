@@ -10,39 +10,30 @@
 {% include "solve/_pdf_fallback.html" %}
 <section class="fit-page">
 <h1>{{ title }}</h1>
-<table>
-  <thead>
-    <tr>
-      <th>Час</th>
-      {% for d in days %}<th>{{ day_names[d] }}</th>{% endfor %}
-    </tr>
-  </thead>
-  <tbody>
-    {% set span = spans(cells, days, periods) %}
-    {% for p in periods %}
-      <tr>
-        <th>{{ p.number }}<br><small>{{ p.start_time.strftime('%H:%M') }}–{{ p.end_time.strftime('%H:%M') }}</small></th>
-        {% for d in days %}
-          {% set n = span[(d, p.number)] %}
-          {% if n %}
-          {% set here = cells.get((d, p.number), []) %}
-          <td{% if n > 1 %} rowspan="{{ n }}"{% endif %}{% if here|length == 1 %} class="subject-{{ here[0].subject_id }}"{% endif %}>
-            <div class="lessons">
-            {% for l in cells.get((d, p.number), []) %}
-              <div class="lesson subject-{{ l.subject_id }}">
-                {% if l.group %}<span class="group">{{ l.group }}</span>{% endif %}
-                <strong class="subject">{{ l.subject }}{% if l.week %} (седмица {{ l.week }}){% endif %}</strong>
-                <span class="meta"><span>{{ l.teachers }}</span><span>{{ l.room }}</span></span>
-              </div>
-            {% endfor %}
-            </div>
-          </td>
-          {% endif %}
+{# A CSS grid, not a table: a grid cell stretches over its rows in every browser
+   (a table cell's block only did in Chrome) and keeps every period line. #}
+<div class="tt" style="grid-template-columns: 2cm repeat({{ days|length }}, 1fr)">
+  <div class="hd">Час</div>
+  {% for d in days %}<div class="hd">{{ day_names[d] }}</div>{% endfor %}
+  {% set span = spans(cells, days, periods) %}
+  {% for p in periods %}
+    <div class="hd period">{{ p.number }}<br><small>{{ p.start_time.strftime('%H:%M') }}–{{ p.end_time.strftime('%H:%M') }}</small></div>
+    {% for d in days %}
+      {% set n = span[(d, p.number)] %}
+      {% if n %}
+      <div class="cell{% if n > 1 %} rs-{{ n }}{% endif %}">
+        {% for l in cells.get((d, p.number), []) %}
+          <div class="lesson subject-{{ l.subject_id }}">
+            {% if l.group %}<span class="group">{{ l.group }}</span>{% endif %}
+            <strong class="subject">{{ l.subject }}{% if l.week %} (седмица {{ l.week }}){% endif %}</strong>
+            <span class="meta"><span>{{ l.teachers }}</span><span>{{ l.room }}</span></span>
+          </div>
         {% endfor %}
-      </tr>
+      </div>
+      {% endif %}
     {% endfor %}
-  </tbody>
-</table>
+  {% endfor %}
+</div>
 </section>
 </body>
 </html>

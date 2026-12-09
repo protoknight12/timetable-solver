@@ -23,6 +23,7 @@ def test_inline_solving_keeps_rate_limits_in_memory(monkeypatch):
     app = create_app()
     assert app.config["SOLVE_INLINE"] is True
     assert app.config["RATELIMIT_STORAGE_URI"] == "memory://"
+    assert app.config["TEMPLATES_AUTO_RELOAD"] is True
 
 
 def test_server_mode_keeps_redis_for_rate_limits(monkeypatch):

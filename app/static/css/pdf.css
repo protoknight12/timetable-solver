@@ -15,50 +15,63 @@ h1 {
   margin: 0 0 0.3cm;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
+/* The timetable is a CSS grid (see solve/pdf.html): each cell stretches over the
+   rows (or columns) it spans in every browser, and an empty period keeps its lines.
+   Lines: every cell draws its right and bottom edge, the grid its top and left. */
+.tt {
+  display: grid;
+  grid-template-rows: auto; /* the day names */
+  grid-auto-rows: minmax(1.45cm, auto); /* even periods, so an empty one looks like one */
+  border-top: 0.5pt solid #666;
+  border-left: 0.5pt solid #666;
 }
 
-th,
-td {
-  border: 0.5pt solid #666;
-  padding: 2pt;
-  vertical-align: top;
+.tt > * {
+  border-right: 0.5pt solid #666;
+  border-bottom: 0.5pt solid #666;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-th {
+.hd {
   background: #eee;
+  font-weight: bold;
+  text-align: center;
+  padding: 2pt;
 }
 
-/* the period column only holds "1 / 07:30–08:15" */
-table:not(.overview) tr > :first-child {
-  width: 2cm;
-}
-
-th small {
+.hd small {
   font-weight: normal;
 }
 
+.hd.period {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.rs-2 { grid-row: span 2; }
+.rs-3 { grid-row: span 3; }
+.rs-4 { grid-row: span 4; }
+.rs-5 { grid-row: span 5; }
+.rs-6 { grid-row: span 6; }
+.cs-2 { grid-column: span 2; }
+.cs-3 { grid-column: span 3; }
+.cs-4 { grid-column: span 4; }
+.cs-5 { grid-column: span 5; }
+.cs-6 { grid-column: span 6; }
+.cs-7 { grid-column: span 7; }
+.cs-8 { grid-column: span 8; }
+.cs-9 { grid-column: span 9; }
+.cs-10 { grid-column: span 10; }
+.cs-11 { grid-column: span 11; }
+.cs-12 { grid-column: span 12; }
+
 /* Lessons are solid blocks filling the cell, like the school's printed timetable:
    group top right, subject in the middle, teacher bottom left, room bottom right.
-   Groups of one period sit side by side. td height 1px lets the block stretch to
-   the row (and rowspan) height. */
-td {
-  padding: 0;
-  height: 1px;
-}
-
-/* Even rows, so an empty period still looks like a period. */
-table:not(.overview) tbody tr {
-  height: 1.45cm;
-}
-
-.lessons {
+   Groups of one period sit side by side; flex stretch fills the cell's height. */
+.cell {
   display: flex;
-  min-height: 100%; /* not height: see app.css .lesson-stack (Firefox) */
 }
 
 .lesson {
@@ -67,6 +80,7 @@ table:not(.overview) tbody tr {
   display: flex;
   flex-direction: column;
   padding: 2pt 3pt;
+  break-inside: avoid;
 }
 
 .lesson + .lesson {
@@ -105,10 +119,6 @@ table:not(.overview) tbody tr {
   text-align: right;
 }
 
-tr {
-  break-inside: avoid;
-}
-
 /* FE-19: the overview is split into parts of up to 3 days, each starting a new A4 page;
    never break a word mid-word, wrap the teacher line at spaces only. */
 .overview-part + .overview-part {
@@ -117,26 +127,21 @@ tr {
 
 .overview {
   font-size: 6.5pt;
+  grid-auto-rows: auto;
 }
 
-thead {
-  display: table-header-group; /* repeat the day/period header on every page */
-}
-
-.overview td,
-.overview th {
-  padding: 1pt;
+.overview > * {
   overflow-wrap: normal;
   word-break: normal;
   hyphens: none;
 }
 
-.overview td {
-  padding: 0;
+.overview .hd {
+  padding: 1pt;
 }
 
 /* Overview columns are narrow: groups of one period stack instead. */
-.overview .lessons {
+.overview .cell {
   flex-direction: column;
 }
 
@@ -157,10 +162,6 @@ thead {
 .overview .teachers {
   font-family: "DejaVu Sans Condensed", "DejaVu Sans", sans-serif;
   font-size: 5pt;
-}
-
-.overview th:first-child {
-  width: 0.9cm;
 }
 
 /* Browser fallback only: a hint on screen, gone on paper. Colours print as on screen. */

@@ -54,6 +54,9 @@ def create_app(config: dict | None = None) -> Flask:
         SOLVE_ENQUEUE=None,
         # Local dev without Redis/RQ: solve in a thread of the web process.
         SOLVE_INLINE=solve_inline,
+        # A local install gets updates as git pulls: pick up changed templates
+        # without a restart (the start script's --reload covers Python files).
+        TEMPLATES_AUTO_RELOAD=solve_inline or None,
         LOGIN_RATE_LIMIT="5 per minute",
         PUBLIC_RATE_LIMIT="60 per minute",  # per IP, /p/<token>
         API_RATE_LIMIT="120 per minute",  # per user or IP, /api/v1
