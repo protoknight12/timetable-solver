@@ -152,6 +152,12 @@ def describe(c: Constraint, names: dict[str, dict[int, str]]) -> str:
                 return (
                     f"{scope(p['scope'])}: в {days} последен час е {p['last_period']}."
                 )
+            case "subject_position":
+                where = "първи" if p["position"] == "first" else "последен"
+                return (
+                    f"{scope(p['scope'])}: {name('subject', p['subject_id'])} "
+                    f"е {where} час за деня"
+                )
             case "teacher_max_days":
                 return (
                     f"{name('teacher', p['teacher_id'])}: "

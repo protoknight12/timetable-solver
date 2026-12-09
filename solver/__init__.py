@@ -703,6 +703,63 @@ def _add_teacher_max_days(tm: TimetableModel, c) -> None:
             _limit(tm, c, cp_model.LinearExpr.sum(used), cap, len(used))
 
 
+def _add_subject_position(tm: TimetableModel, c) -> None:
+    # ASSUMPTION: per student combination (like no_gaps) and per week. "first":
+    # on a day the combination has the subject, no lesson of another subject comes
+    # before it; "last": none after it. A double lesson of the subject is fine.
+    # A course is "of the subject" for a combination when one of its parts that
+    # this combination sits in has the subject. Soft pays per offending period.
+    m, periods = tm.model, tm.inp.periods
+    subject, first = c.params["subject_id"], c.params["position"] == "first"
+    scope_classes = _scope_class_ids(tm.inp, c.params["scope"])
+    courses = {k.id: k for k in tm.inp.courses}
+    for class_id, combo in _class_combos(tm):
+        if class_id not in scope_classes:
+            continue
+        mine, other = set(), set()
+        for cid, course in courses.items():
+            for part in course.parts:
+                if combo & set(part.group_ids):
+                    (mine if part.subject_id == subject else other).add(cid)
+        if not mine or not other:
+            continue
+        for week in _passes(tm):
+            s_ids, o_ids = (
+                _in_week(tm, sorted(mine), week),
+                _in_week(tm, sorted(other - mine), week),
+            )
+            for d in tm.inp.days:
+                occ_s = {
+                    p: [x for cid in s_ids for x in tm.busy[cid].get((d, p), ())]
+                    for p in periods
+                }
+                occ_o = {
+                    p: [x for cid in o_ids for x in tm.busy[cid].get((d, p), ())]
+                    for p in periods
+                }
+                seq = periods if first else periods[::-1]
+                seen = _reach(
+                    m, occ_o, seq, f"pos{c.id}k{class_id}{week}d{d}{min(combo)}"
+                )
+                for p in periods:
+                    if occ_s[p] and seen[p] is not None:
+                        expr = cp_model.LinearExpr.sum(occ_s[p]) + seen[p]
+                        _limit(tm, c, expr, 1, 2)
+
+
+def _class_combos(tm: TimetableModel):
+    """Yield ``(class_id, set of group ids)`` for every student combination."""
+    groups = tm.inp.groups
+    whole = {g.class_id: g.id for g in groups if g.is_whole}
+    splits = defaultdict(lambda: defaultdict(list))
+    for g in groups:
+        if not g.is_whole:
+            splits[g.class_id][g.split].append(g.id)
+    for class_id, w in whole.items():
+        for combo in product(*splits[class_id].values()):
+            yield class_id, {w, *combo}
+
+
 _ADDERS = {
     "teacher_available_days": _add_teacher_available_days,
     "teacher_unavailable_slots": _add_teacher_unavailable_slots,
@@ -721,6 +778,7 @@ _ADDERS = {
     "allowed_rooms": _add_allowed_rooms,
     "day_ends_by_period": _add_day_ends_by_period,
     "teacher_max_days": _add_teacher_max_days,
+    "subject_position": _add_subject_position,
 }
 
 

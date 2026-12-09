@@ -31,7 +31,8 @@ The model (TECH_STACK.md section 5):
   course, may not. ASSUMPTION: the per-day limits (``no_gaps``,
   ``max_lessons_per_day``, ``max_same_subject_per_day``,
   ``teacher_max_lessons_per_day``, ``day_starts_first_period``,
-  ``teacher_max_gaps``, ``teacher_min_lessons_per_day``) are evaluated
+  ``teacher_max_gaps``, ``teacher_min_lessons_per_day``, ``subject_position``)
+  are evaluated
   per week and must hold in both weeks, and so does ``teacher_max_days`` (days
   counted per week). ``fixed_slot``, ``periods_reserved_for_subjects``,
   ``class_unavailable_slots``, ``subject_unavailable_slots``,
@@ -72,7 +73,8 @@ from typing import Any
 
 # 2: StudentGroup.split; 3: Course.week; 4: computers, seats;
 # 5: constraint types allowed_rooms, day_ends_by_period, teacher_max_days
-CONTRACT_VERSION = 5
+# 6: constraint type subject_position (09.12.2026, agreed with Boyan)
+CONTRACT_VERSION = 6
 # Version 2 input has no ``week`` and still parses (every course runs every week).
 MIN_CONTRACT_VERSION = 2
 WEEKS = ("A", "B")
@@ -99,6 +101,7 @@ CONSTRAINT_TYPES = (
     "allowed_rooms",  # contract 5 (04.12.2026)
     "day_ends_by_period",
     "teacher_max_days",
+    "subject_position",  # contract 6
 )
 
 

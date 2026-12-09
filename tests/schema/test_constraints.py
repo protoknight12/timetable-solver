@@ -36,6 +36,7 @@ VALID = {
     "allowed_rooms": {"class_id": 1, "subject_id": 2, "room_ids": [3, 4]},
     "day_ends_by_period": {"scope": "all", "days": [5], "last_period": 6},
     "teacher_max_days": {"teacher_id": 2, "max_days": 3},
+    "subject_position": {"scope": {"grade": 9}, "subject_id": 2, "position": "first"},
 }
 
 INVALID = [
@@ -101,6 +102,8 @@ INVALID = [
     ("day_ends_by_period", {"scope": "all", "days": [5], "last_period": 0}),
     ("day_ends_by_period", {"scope": {"room": 1}, "days": [5], "last_period": 6}),
     ("teacher_max_days", {"teacher_id": 1, "max_days": 0}),
+    ("subject_position", {"scope": "all", "subject_id": 2, "position": "middle"}),
+    ("subject_position", {"scope": "all", "position": "last"}),
     ("fixed_slot", {"course_id": 3, "blocks": []}),
     ("fixed_slot", {"course_id": 3, "blocks": [{"day": 5}]}),
     ("fixed_slot", {"course_id": 3, "blocks": [{"day": 5, "start_period": "1"}]}),

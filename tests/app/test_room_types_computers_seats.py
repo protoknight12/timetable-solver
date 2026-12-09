@@ -252,7 +252,7 @@ def test_solver_input_carries_the_new_fields_and_implies_a_room(school):
     assert k.student_count == 26
     p = inp.courses[0].parts[0]
     assert p.needs_room is True  # implied by the subject; the part said no
-    assert inp.to_dict()["contract_version"] == 5
+    assert inp.to_dict()["contract_version"] == 6
 
 
 # --- Excel template ---

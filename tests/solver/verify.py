@@ -222,6 +222,33 @@ def measure(inp, result, con) -> int:
             if members & set(part.group_ids)
             for q in periods(les)
         )
+    if con.type == "subject_position":
+        total = 0
+        for _cls, combo in _combos(inp, p["scope"]):
+            mine = [(les, part) for les, part in rows if combo & set(part.group_ids)]
+            of_s = {
+                les.course_id
+                for les, part in mine
+                if part.subject_id == p["subject_id"]
+            }
+            for d in inp.days:
+                s_q = {
+                    q
+                    for les, part in mine
+                    if les.day == d and les.course_id in of_s
+                    for q in periods(les)
+                }
+                o_q = {
+                    q
+                    for les, part in mine
+                    if les.day == d and les.course_id not in of_s
+                    for q in periods(les)
+                }
+                if p["position"] == "first":
+                    total += sum(any(o < q for o in o_q) for q in s_q)
+                else:
+                    total += sum(any(o > q for o in o_q) for q in s_q)
+        return total
     if con.type == "teacher_max_days":
         days = {les.day for les, part in rows if p["teacher_id"] in part.teacher_ids}
         return max(0, len(days) - p["max_days"])

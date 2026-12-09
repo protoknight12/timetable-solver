@@ -66,6 +66,11 @@ A7d. ``day_ends_by_period``: every row whose part has a group of a class in scop
 A7e. ``teacher_max_days``: the days with any taught period, per week of A/B
     courses; one violation per teacher when either week has more than
     ``max_days``.
+A7f. ``subject_position`` (contract 6) uses A5's combinations, per week: on a day
+    a combination has a lesson whose part has the subject, ``first`` means no
+    lesson of another subject in an earlier period that day, ``last`` none in a
+    later one. A period with both the subject and another lesson (a split group)
+    counts as the subject's. One violation per class and day.
 A8. Soft violations carry no weight; look it up through ``constraint_id``.
 """
 
@@ -302,6 +307,35 @@ def check(inp: SolverInput, result: SolveResult) -> list[Violation]:
                     set().union(*(group_busy[(g, w, day)] for g in whole + [*pick])),
                 )
 
+    # (group_id, week, day) -> {period: subjects taught to the group then}
+    group_subjects = defaultdict(lambda: defaultdict(set))
+    for lesson, course, part in rows:
+        for w in ("A", "B"):
+            if _runs_in(course, w):
+                for g in part.group_ids:
+                    for day, period in _slots(lesson):
+                        group_subjects[(g, w, day)][period].add(part.subject_id)
+
+    def class_subject_days(class_id: int, subject_id: int):
+        """Yield (day, periods with the subject, periods with another subject)
+        for every student combination and week of the class."""
+        mine = [g for g in inp.groups if g.class_id == class_id]
+        splits = defaultdict(list)
+        for g in mine:
+            if not g.is_whole:
+                splits[g.split].append(g.id)
+        whole = [g.id for g in mine if g.is_whole]
+        for pick in product(*splits.values()):
+            for w, day in product(("A", "B"), inp.days):
+                with_s, with_o = set(), set()
+                for g in whole + [*pick]:
+                    for period, subjects in group_subjects[(g, w, day)].items():
+                        if subject_id in subjects:
+                            with_s.add(period)
+                        if subjects - {subject_id}:
+                            with_o.add(period)
+                yield day, with_s, with_o
+
     def scoped_classes(scope) -> list[int]:
         if scope == "all":
             return [c.id for c in inp.classes]
@@ -332,6 +366,7 @@ def check(inp: SolverInput, result: SolveResult) -> list[Violation]:
             "allowed_rooms",
             "day_ends_by_period",
             "teacher_max_days",
+            "subject_position",
         }:
             add("unknown_constraint_type", "unknown_constraint_type", (), True, con.id)
             continue
@@ -529,6 +564,25 @@ def check(inp: SolverInput, result: SolveResult) -> list[Violation]:
                 }
                 for day in sorted(bad):
                     viol("gap_in_day", [("class", class_id), ("day", day)])
+        elif con.type == "subject_position":
+            for class_id in scoped_classes(params.scope):
+                bad = set()
+                for day, busy_s, busy_o in class_subject_days(
+                    class_id, params.subject_id
+                ):
+                    others = busy_o - busy_s
+                    if not busy_s or not others:
+                        continue
+                    if params.position == "first" and min(others) < min(busy_s):
+                        bad.add(day)
+                    if params.position == "last" and max(others) > max(busy_s):
+                        bad.add(day)
+                for day in sorted(bad):
+                    viol(
+                        "subject_not_in_position",
+                        [("class", class_id), ("subject", params.subject_id)]
+                        + [("day", day)],
+                    )
         elif con.type == "day_starts_first_period":
             first = min(inp.periods)
             for class_id in scoped_classes(params.scope):

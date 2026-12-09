@@ -277,6 +277,17 @@ class TeacherMaxDaysParams(_Model):
     max_days: PosInt = Field(description="Most days a week the teacher teaches at all.")
 
 
+class SubjectPositionParams(_Model):
+    scope: ClassScope | GradeScope | Literal["all"] = Field(
+        description="One class, one grade, or 'all' classes."
+    )
+    subject_id: PosInt = Field(description="Id of the subject that is placed.")
+    position: Literal["first", "last"] = Field(
+        description="'first': no lesson of another subject before it that day; "
+        "'last': none after it."
+    )
+
+
 # --------------------------------------------------------------------------
 # Constraints
 # --------------------------------------------------------------------------
@@ -420,6 +431,13 @@ class DayEndsByPeriod(_Constraint):
     params: DayEndsByPeriodParams
 
 
+class SubjectPosition(_Constraint):
+    """A subject is the first (or last) lesson of a class's day whenever it has it."""
+
+    type: Literal["subject_position"]
+    params: SubjectPositionParams
+
+
 class TeacherMaxDays(_Constraint):
     """A teacher teaches on at most N days a week."""
 
@@ -444,7 +462,8 @@ ConstraintModel = Annotated[
     | TeacherMinLessonsPerDay
     | AllowedRooms
     | DayEndsByPeriod
-    | TeacherMaxDays,
+    | TeacherMaxDays
+    | SubjectPosition,
     Field(discriminator="type"),
 ]
 

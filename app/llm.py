@@ -78,7 +78,8 @@ reviews every proposal, so a missing constraint is better than a wrong one.
 - Days: 1 = Monday ... 5 = Friday. "всеки ден освен петък" = days 1-4.
 - Periods: use the period numbers; the school data lists their clock times. "след 12:00" and
   "първите два часа" are given in <hints>; otherwise convert times with the table.
-  "последния час" depends on the day and class: not_understood.
+  "последния час" as a period number depends on the day and class: not_understood, unless
+  the text puts a SUBJECT first or last in the day (subject_position).
 - Do not invent school regulations or numbers the text does not contain.
 
 ## Hard or soft
@@ -103,6 +104,9 @@ Pick the type by what the text restricts. Typical Bulgarian phrasings in quotes.
   "8А в петък до 6-и час", "в петък учениците свършват след 5-ия час" (last_period 5),
   "единайсетите класове в понеделник и сряда имат до 5-и час".
 - subject_unavailable_slots: a subject is not taught in given slots. "Без физкултура първия час".
+- subject_position: a subject is the first (or last) lesson of the day for a class, grade or
+  "all", on whatever day it falls. "Физкултурата да е последен час", "Час на класа винаги
+  първи час" (position "first"/"last"). A fixed period number ("в 7-и час") is not this type.
 - teacher_max_lessons_per_day: "Иванов да не преподава повече от 4 часа на ден".
 - teacher_min_lessons_per_day: "ако Петрова идва, поне 3 часа" (on days they teach at all).
 - teacher_max_days: a teacher teaches on at most N days a week. "Петров идва най-много 3 дни",

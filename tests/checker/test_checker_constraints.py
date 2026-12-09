@@ -349,3 +349,22 @@ def test_teacher_max_days():
     # A and B weeks are counted apart
     ab = [course(1, [1], part(1), week="A"), course(2, [1], part(2), week="B")]
     assert run(c, ab, lesson(1, 1, 1, 1), lesson(2, 2, 2, 1)) == []
+
+
+def test_subject_position():
+    pe = course(2, [1], part(2, teachers=(2,), subject=2))
+    both = [ONE, pe]
+    first = con(
+        7, "subject_position", {"scope": "all", "subject_id": 2, "position": "first"}
+    )
+    last = con(
+        7, "subject_position", {"scope": "all", "subject_id": 2, "position": "last"}
+    )
+    assert run(first, both, lesson(2, 2, 1, 1), lesson(1, 1, 1, 2)) == []
+    broken = [v("subject_position", "subject_not_in_position",
+                ("class", 1), ("subject", 2), ("day", 1), cid=7)]  # fmt: skip
+    assert run(first, both, lesson(2, 2, 1, 2), lesson(1, 1, 1, 1)) == broken
+    assert run(last, both, lesson(2, 2, 1, 2), lesson(1, 1, 1, 1)) == []
+    assert run(last, both, lesson(2, 2, 1, 1), lesson(1, 1, 1, 2)) == broken
+    # another day, or a day without the subject, is fine
+    assert run(first, both, lesson(2, 2, 2, 3), lesson(1, 1, 1, 1)) == []

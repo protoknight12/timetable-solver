@@ -831,6 +831,89 @@
       "title": "Slot",
       "type": "object"
     },
+    "SubjectPosition": {
+      "additionalProperties": false,
+      "description": "A subject is the first (or last) lesson of a class's day whenever it has it.",
+      "properties": {
+        "hard": {
+          "description": "true = must always hold; false = a preference.",
+          "title": "Hard",
+          "type": "boolean"
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only for preferences (hard = false): how much it matters, 1 or more.",
+          "title": "Weight"
+        },
+        "type": {
+          "const": "subject_position",
+          "title": "Type",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/SubjectPositionParams"
+        }
+      },
+      "required": [
+        "hard",
+        "type",
+        "params"
+      ],
+      "title": "SubjectPosition",
+      "type": "object"
+    },
+    "SubjectPositionParams": {
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClassScope"
+            },
+            {
+              "$ref": "#/$defs/GradeScope"
+            },
+            {
+              "const": "all",
+              "type": "string"
+            }
+          ],
+          "description": "One class, one grade, or 'all' classes.",
+          "title": "Scope"
+        },
+        "subject_id": {
+          "description": "Id of the subject that is placed.",
+          "minimum": 1,
+          "title": "Subject Id",
+          "type": "integer"
+        },
+        "position": {
+          "description": "'first': no lesson of another subject before it that day; 'last': none after it.",
+          "enum": [
+            "first",
+            "last"
+          ],
+          "title": "Position",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "subject_id",
+        "position"
+      ],
+      "title": "SubjectPositionParams",
+      "type": "object"
+    },
     "SubjectUnavailableSlots": {
       "additionalProperties": false,
       "description": "No lesson of the subject in the listed slots.",
@@ -1298,6 +1381,7 @@
       "no_gaps": "#/$defs/NoGaps",
       "periods_reserved_for_subjects": "#/$defs/PeriodsReservedForSubjects",
       "room_type_required": "#/$defs/RoomTypeRequired",
+      "subject_position": "#/$defs/SubjectPosition",
       "subject_unavailable_slots": "#/$defs/SubjectUnavailableSlots",
       "teacher_available_days": "#/$defs/TeacherAvailableDays",
       "teacher_max_days": "#/$defs/TeacherMaxDays",
@@ -1359,6 +1443,9 @@
     },
     {
       "$ref": "#/$defs/TeacherMaxDays"
+    },
+    {
+      "$ref": "#/$defs/SubjectPosition"
     }
   ]
 }

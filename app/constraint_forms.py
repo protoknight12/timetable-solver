@@ -571,6 +571,33 @@ class TeacherMaxDaysForm(ConstraintForm):
         return {"teacher_id": self.teacher.data, "max_days": self.max_days.data}
 
 
+class SubjectPositionForm(ConstraintForm):
+    kind, label = "subject_position", "Предмет: първи или последен час"
+    scope = _scope_field()
+    subject_id = BgSelectField(
+        "Предмет", coerce=int, choices=[], message="Изберете предмет."
+    )
+    position = BgSelectField(
+        "Място в деня",
+        choices=[("first", "Първи час за деня"), ("last", "Последен час за деня")],
+        message="Изберете място.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.scope.choices = _scope_choices(with_all=True)
+        self.subject_id.choices = _choices(
+            Subject, lambda s: s.name, Subject.name, Subject.id
+        )
+
+    def params(self):
+        return {
+            "scope": _scope(self.scope.data),
+            "subject_id": self.subject_id.data,
+            "position": self.position.data,
+        }
+
+
 @dataclasses.dataclass(frozen=True)
 class Target:
     """The form field that names what a constraint applies to (FE-20 multi-picker)."""
@@ -607,6 +634,7 @@ TARGETS = {
         "no_gaps": _SCOPES,
         "day_starts_first_period": _SCOPES,
         "day_ends_by_period": _SCOPES,
+        "subject_position": _SCOPES,
         "fixed_slot": (
             "course_id",
             "Учебни планове",
@@ -636,5 +664,6 @@ FORMS = {
         AllowedRoomsForm,
         DayEndsByPeriodForm,
         TeacherMaxDaysForm,
+        SubjectPositionForm,
     )
 }

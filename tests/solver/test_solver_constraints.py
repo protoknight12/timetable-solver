@@ -642,3 +642,54 @@ def test_teacher_max_days_hard_and_soft():
     res = go(build(replace(three, periods=(1, 2)), hard(1, "teacher_max_days", **cap)))
     assert len({x.day for x in res.lessons}) <= 2
     assert go(build(three, soft(1, "teacher_max_days", 5, **cap))).objective == 5
+
+
+# --- subject_position -------------------------------------------------------
+
+
+def _with_subject_2(inp, course_id=1):
+    """Course ``course_id`` teaches subject 2; the rest keep subject 1."""
+    courses = tuple(
+        replace(c, parts=tuple(replace(x, subject_id=2) for x in c.parts))
+        if c.id == course_id
+        else c
+        for c in inp.courses
+    )
+    return replace(
+        inp, courses=courses, subjects=(*inp.subjects, replace(inp.subjects[0], id=2))
+    )
+
+
+def test_subject_position_first_and_last():
+    base = _with_subject_2(
+        make([1], [1, 2, 3], [([1], [1], [1]), ([1, 1], [1], [2])], classes=1)
+    )
+
+    def pos(where):
+        return {"scope": "all", "subject_id": 2, "position": where}
+
+    assert slots(go(build(base, hard(1, "subject_position", **pos("first")))), 1) == [
+        (1, 1)
+    ]
+    assert slots(go(build(base, hard(1, "subject_position", **pos("last")))), 1) == [
+        (1, 3)
+    ]
+    pinned = (fix(2, 1, (1, 2)),)
+    assert (
+        go(build(base, *pinned, hard(1, "subject_position", **pos("first")))).status
+        == "INFEASIBLE"
+    )
+    # soft: the subject in period 2 has one other lesson before it
+    assert (
+        go(
+            build(base, *pinned, soft(1, "subject_position", 3, **pos("first")))
+        ).objective
+        == 3
+    )
+    # a double lesson of the subject is still "first"
+    double = _with_subject_2(
+        make([1], [1, 2, 3, 4], [([2], [1], [1]), ([1, 1], [1], [2])], classes=1)
+    )
+    assert slots(go(build(double, hard(1, "subject_position", **pos("first")))), 1) == [
+        (1, 1)
+    ]

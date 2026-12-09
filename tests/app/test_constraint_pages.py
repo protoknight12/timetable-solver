@@ -71,6 +71,11 @@ def test_every_type_can_be_added_by_hand(admin):
             "last_period": db.session.scalars(select(m.Period.number)).first(),
         },
         "teacher_max_days": {"teacher": teacher.id, "max_days": "3"},
+        "subject_position": {
+            "scope": "all",
+            "subject_id": subject.id,
+            "position": "last",
+        },
         "fixed_slot": {
             "course_id": course.id,
             "blocks": ", ".join(f"{i}:1" for i, _ in enumerate(course.block_sizes, 1)),
@@ -292,3 +297,19 @@ def test_bulk_status_changes_only_proposed_rows_of_that_type(admin):
         ).status_code
         == 400
     )
+
+
+def test_subject_position_reads_well_in_the_list(admin):
+    subject = _first(m.Subject)
+    db.session.add(
+        m.Constraint(
+            type="subject_position",
+            params={"scope": "all", "subject_id": subject.id, "position": "last"},
+            hard=True,
+            status="confirmed",
+        )
+    )
+    db.session.commit()
+    html = admin.get("/constraints/").get_data(as_text=True)
+    assert f"{subject.name} е последен час за деня" in html
+    assert "Предмет: първи или последен час" in html
