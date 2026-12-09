@@ -13,6 +13,7 @@ Assumptions:
 from __future__ import annotations
 
 import json
+from collections import Counter
 
 from flask import (
     Blueprint,
@@ -190,9 +191,26 @@ def list_view():
     )
     names = _names()
     rows = [(c, _label(c), describe(c, names)) for c in items]
+    # One collapsible group per type, so 20 near-identical rows read as one line.
+    groups: dict[str, dict] = {}
+    for row in rows:
+        g = groups.setdefault(
+            row[0].type, {"type": row[0].type, "label": row[1], "rows": []}
+        )
+        g["rows"].append(row)
+    for g in groups.values():
+        g["counts"] = Counter(c.status for c, _, _ in g["rows"])
+    ordered = sorted(
+        groups.values(),
+        key=lambda g: (
+            min(STATUS_ORDER.get(c.status, 3) for c, _, _ in g["rows"]),
+            g["label"],
+        ),
+    )
     return render_template(
         "constraints/list.html",
         rows=rows,
+        groups=ordered,
         forms=FORMS,
         statuses=STATUS_LABELS,
         llm_enabled=current_app.config["LLM_ENABLED"],
@@ -354,6 +372,29 @@ def set_status(item_id):
     c.status = status
     db.session.commit()
     return _done(c, f"Ограничение №{c.id}: {STATUS_LABELS[status][0].lower()}.")
+
+
+@bp.post("/bulk-status")
+@admin_required
+def bulk_status():
+    """Confirm or reject every proposed constraint of one type at once."""
+    kind = request.form.get("type")
+    status = request.form.get("status")
+    if kind not in FORMS or status not in ("confirmed", "rejected"):
+        abort(400)
+    items = db.session.scalars(
+        select(Constraint).where(
+            Constraint.type == kind, Constraint.status == "proposed"
+        )
+    ).all()
+    for c in items:
+        c.status = status
+    db.session.commit()
+    flash(
+        f"{FORMS[kind].label}: {STATUS_LABELS[status][0].lower()} {len(items)}.",
+        "success",
+    )
+    return redirect(url_for("constraints.list_view"))
 
 
 @bp.post("/<int:item_id>/delete")

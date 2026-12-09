@@ -310,3 +310,9 @@
     transform: none;
   }
 }
+
+/* Constraint list: one collapsible group per type. */
+.constraint-group > summary { cursor: pointer; list-style: none; }
+.constraint-group > summary::-webkit-details-marker { display: none; }
+.constraint-group > summary::before { content: "\25B8"; transition: transform .15s; }
+.constraint-group[open] > summary::before { transform: rotate(90deg); }

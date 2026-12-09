@@ -44,22 +44,43 @@
 {% endif %}
 
 {% if rows %}
-  <div class="table-responsive">
-    <table class="table table-hover align-middle">
-      <thead>
-        <tr>
-          <th scope="col">№</th>
-          <th scope="col">Ограничение</th>
-          <th scope="col">Вид</th>
-          <th scope="col">Състояние</th>
-          {% if current_user.role == 'admin' %}<th scope="col" class="text-end">Действия</th>{% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for c, label, desc in rows %}{% include "constraints/_row.html" %}{% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% for g in groups %}
+    {% set open = g.counts.get('proposed') or groups|length == 1 %}
+    <details class="constraint-group card mb-2" id="group-{{ g.type }}" {% if open %}open{% endif %}>
+      <summary class="card-header d-flex flex-wrap align-items-center gap-2">
+        <span class="fw-semibold">{{ g.label }}</span>
+        <span class="badge text-bg-secondary">{{ g.rows|length }}</span>
+        {% for status in ['proposed', 'confirmed', 'rejected'] %}{% if g.counts.get(status) %}
+          {% set status_label, status_color = statuses[status] %}
+          <span class="badge text-bg-{{ status_color }}">{{ status_label }}: {{ g.counts[status] }}</span>
+        {% endif %}{% endfor %}
+      </summary>
+      {% if current_user.role == 'admin' and g.counts.get('proposed', 0) > 1 %}
+        <form method="post" action="{{ url_for('constraints.bulk_status') }}" class="d-flex flex-wrap gap-2 px-3 pt-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="type" value="{{ g.type }}">
+          <button type="submit" name="status" value="confirmed" class="btn btn-outline-success btn-sm"><i class="bi bi-check-all"></i> Потвърди всички предложени ({{ g.counts.proposed }})</button>
+          <button type="submit" name="status" value="rejected" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg"></i> Отхвърли всички предложени ({{ g.counts.proposed }})</button>
+        </form>
+      {% endif %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">№</th>
+              <th scope="col">Ограничение</th>
+              <th scope="col">Вид</th>
+              <th scope="col">Състояние</th>
+              {% if current_user.role == 'admin' %}<th scope="col" class="text-end">Действия</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for c, label, desc in g.rows %}{% include "constraints/_row.html" %}{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {% endfor %}
 {% else %}
   <p class="text-body-secondary">Все още няма добавени ограничения.</p>
 {% endif %}

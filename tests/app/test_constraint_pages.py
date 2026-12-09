@@ -252,3 +252,43 @@ def test_room_type_required_uses_the_fixed_room_type_list(admin):
     assert saved.params["room_type"] == "lab"
     listing = admin.get("/constraints/").get_data(as_text=True)
     assert "стая от тип „Лаборатория / STEM кабинет“" in listing
+
+
+def test_list_groups_rows_by_type(admin):
+    _add("proposed"), _add("proposed"), _add("rejected")
+    db.session.add(
+        m.Constraint(
+            type="day_starts_first_period",
+            params={"scope": "all"},
+            hard=True,
+            status="confirmed",
+        )
+    )
+    db.session.commit()
+    html = admin.get("/constraints/").get_data(as_text=True)
+    assert html.count('<details class="constraint-group') == 2
+    # the group with proposals comes first and is open; the confirmed-only one is folded
+    assert html.index('id="group-no_gaps" open') < html.index(
+        'id="group-day_starts_first_period"'
+    )
+    assert 'id="group-day_starts_first_period" open' not in html
+    assert "Предложено: 2" in html and "Отхвърлено: 1" in html
+
+
+def test_bulk_status_changes_only_proposed_rows_of_that_type(admin):
+    a, b, rej = _add("proposed"), _add("proposed"), _add("rejected")
+    r = admin.post(
+        "/constraints/bulk-status",
+        data={"type": "no_gaps", "status": "confirmed"},
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+    got = {c.id: c.status for c in db.session.scalars(select(m.Constraint))}
+    assert got[a.id] == got[b.id] == "confirmed"
+    assert got[rej.id] == "rejected"
+    assert (
+        admin.post(
+            "/constraints/bulk-status", data={"type": "x", "status": "confirmed"}
+        ).status_code
+        == 400
+    )
