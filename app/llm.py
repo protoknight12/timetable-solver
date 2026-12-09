@@ -16,7 +16,7 @@ from flask import current_app
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app import llm_resolve
+from app import llm_resolve, llm_usage
 from app.constraint_forms import DAY_NAMES, constraint_problem
 from app.models import (
     Constraint,
@@ -352,6 +352,7 @@ def _ask(text: str, school: dict, hints: list[str]) -> dict:
     except anthropic.APIError:
         log.exception("LLM call failed")
         raise LlmError("Услугата не отговори. Опитайте отново след малко.") from None
+    llm_usage.record(current_app.config["LLM_MODEL"], getattr(reply, "usage", None))
     stop = getattr(reply, "stop_reason", None)
     if stop == "max_tokens":
         log.warning("LLM reply hit max_tokens for %r", text)

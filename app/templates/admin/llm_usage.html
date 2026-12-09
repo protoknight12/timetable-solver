@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Разход на ИИ{% endblock %}
+
+{% macro usd(x) %}{{ "%.4f"|format(x) }} $ {% endmacro %}
+
+{% block content %}
+<h1 class="h2 mb-1">Разход на изкуствения интелект</h1>
+<p class="text-body-secondary mb-4">
+  Временна страница. Броят се само заявките от това приложение към модела {{ model }}.
+  Сумите са приблизителни, по стандартните цени; точната сметка е в Anthropic Console.
+</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5">Оставащ кредит (оценка)</h2>
+      {% if s.left is none %}
+        <p class="mb-2">Не е въведен наличен кредит. Anthropic не дава начин да се прочете остатъкът по ключа,
+          затова го вижте в Console (Billing) и го въведете тук.</p>
+      {% else %}
+        <p class="display-6 mb-1 {% if s.left < 1 %}text-danger{% endif %}">{{ "%.2f"|format(s.left) }} $</p>
+        <p class="small text-body-secondary mb-2">
+          Въведени {{ "%.2f"|format(s.budget.balance) }} $ на {{ s.budget.at[:16]|replace("T", " ") }} UTC,
+          изразходвани оттогава {{ usd(s.since_budget.cost) }} в {{ s.since_budget.calls }} заявки.
+        </p>
+      {% endif %}
+      <form method="post" action="{{ url_for('llm_usage.set_budget') }}" class="d-flex gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="visually-hidden" for="balance">Наличен кредит в долари</label>
+        <input class="form-control" id="balance" name="balance" inputmode="decimal" placeholder="Наличен кредит, $" required>
+        <button class="btn btn-primary text-nowrap" type="submit">Запиши</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5">Дневен лимит на приложението</h2>
+      <p class="display-6 mb-1">{{ s.totals.today.calls }}</p>
+      <p class="small text-body-secondary mb-0">заявки днес (UTC); лимит: {{ cap }}.</p>
+      {% if not priced %}
+        <p class="small text-warning mb-0 mt-2">Няма цена за модела {{ model }}; показват се само токените.</p>
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr><th scope="col">Период</th><th scope="col" class="text-end">Заявки</th>
+        {% for f, label in labels.items() %}<th scope="col" class="text-end">{{ label }} токени</th>{% endfor %}
+        <th scope="col" class="text-end">Цена</th></tr>
+    </thead>
+    <tbody>
+      {% for key, label in spans.items() %}{% set t = s.totals[key] %}
+        <tr>
+          <th scope="row">{{ label }}</th>
+          <td class="text-end">{{ t.calls }}</td>
+          {% for f in labels %}<td class="text-end">{{ "{:,}".format(t.tokens[f]).replace(",", " ") }}</td>{% endfor %}
+          <td class="text-end">{{ usd(t.cost) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

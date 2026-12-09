@@ -70,6 +70,11 @@
                {% if active == 'users' %}aria-current="page"{% endif %}
                href="{{ url_for('users.list_users') }}">Потребители</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active == 'ai-usage' %}active{% endif %}"
+               {% if active == 'ai-usage' %}aria-current="page"{% endif %}
+               href="{{ url_for('llm_usage.index') }}">Разход на ИИ</a>
+          </li>
         {% endif %}
         {% if current_user.is_authenticated %}
           <li class="nav-item">

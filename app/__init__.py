@@ -107,6 +107,7 @@ def create_app(config: dict | None = None) -> Flask:
     from app.routes.constraints import bp as constraints_bp
     from app.routes.data import bp as data_bp
     from app.routes.importing import bp as importing_bp
+    from app.routes.llm_usage import bp as llm_usage_bp
     from app.routes.public import bp as public_bp
     from app.routes.solve import bp as solve_bp
     from app.routes.users import bp as users_bp
@@ -121,5 +122,6 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(public_bp)
     app.register_blueprint(workload_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(llm_usage_bp)
 
     return app
